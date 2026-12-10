@@ -1,0 +1,364 @@
+# analytics/BACKLOG.md — Сквозной бэклог UltraFasterCoin
+
+**Версия:** 1.0
+**Дата:** 2026-12-10
+**Связь:** `ARCHITECT.md` (целевая архитектура), `ROADMAP.md` (стадии 0–9, DoD).
+Назначение: единый реестр работ проекта с ID, статусами, зависимостями и
+кросс-ссылками на ADR / спецификации / инварианты. Создан на Stage 0 по
+требованию ROADMAP (Этап 0, «analytics/BACKLOG.md создан по образцу
+Strangecoin»).
+
+## Правила ведения (наследование практики Strangecoin)
+
+1. Каждая задача имеет уникальный ID `UFC-XXX`, track (подсистему),
+   зависимости и ссылку на ADR/спеку/инвариант. **No orphan items.**
+2. Статусы: `TODO` → `IN PROGRESS` → `DONE`; `BLOCKED` — с указанием
+   блокирующего ID. Статус меняется только коммитом, который двигает задачу
+   (commit-linked).
+3. ADR закрывается **до кода** (ROADMAP «Критические развилки»); консенсус-
+   изменения после genesis freeze — только через UFIP + activation epoch.
+4. **Honesty:** нереализованная функциональность — typed-заглушка с явной
+   ошибкой; фиктивные данные запрещены (инвариант ARCHITECT #29).
+5. DoD каждой стадии — в ROADMAP (раздел «Definition of Done — общие
+   критерии») плюс per-stage DoD соответствующего этапа.
+6. Каждый PR обновляет этот файл в том же коммите.
+
+## Сводка
+
+| Стадия | Диапазон ID | Задач | DONE |
+|--------|-------------|-------|------|
+| Stage 0 — Фундамент | UFC-001..020 | 20 | 4 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 0 |
+| Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
+| Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
+| Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 0 |
+| Stage 5 — Dev-experience + AI agents | UFC-076..099 | 24 | 0 |
+| Stage 6 — Экономика и validator-слой | UFC-100..111 | 12 | 0 |
+| Stage 7 — Шардирование | UFC-112..128 | 17 | 0 |
+| Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
+| Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
+| Сквозные треки | UFC-160..173 | 14 | 0 |
+| **Всего** | UFC-001..173 | **173** | **4** |
+
+Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
+`api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
+`ops`, `docs`. «Инв. N» — инвариант N из ARCHITECT §5.
+
+---
+
+## Stage 0 — Фундамент
+
+Preconditions: пустой репозиторий (LICENSE Apache-2.0 в корне).
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-001 | Зафиксировать ADR-0006 (криптография: secp256k1 + BLS12-381 + blake3/keccak) | docs | — | ADR-0006; наследование Strangecoin ADR-0001/0003 | DONE |
+| UFC-002 | Зафиксировать ADR-0009 (P2P: TCP + Noise XX, собственный стек) | docs | — | ADR-0009 | DONE |
+| UFC-003 | Зафиксировать ADR-0012 (governance: UFIP + activation epoch) | docs | — | ADR-0012 | DONE |
+| UFC-004 | Workspace skeleton: crates `ufc-core`, `ufc-net`, `ufc-storage`, `ufc-wallet`, `ufc-node`, `ufc-api` + правила зависимостей §9.1 | core | — | ARCHITECT §9.1 | TODO |
+| UFC-005 | CI: 3 платформы, gate `cargo test` + `clippy -D warnings` | ops | UFC-004 | ROADMAP DoD | TODO |
+| UFC-006 | `ufc-core/serialize.rs`: каноническая бинарная кодировка tx/genesis, `txid` (blake3), `format_version` | core | UFC-004 | Инв. 11 | TODO |
+| UFC-007 | Golden-векторы сериализации + proptest (roundtrip, каноничность) | security | UFC-006 | ARCHITECT §3.1 | TODO |
+| UFC-008 | `ufc-wallet`: secp256k1 ECDSA, подпись канонических байтов | wallet | UFC-006 | ADR-0006 | TODO |
+| UFC-009 | Keystore AES-256-GCM + PBKDF2 ≥210k; `OperatorKeystore`/`AgentKeystore` compile-time split | wallet | UFC-008 | Инв. 24; ADR-0010 | TODO |
+| UFC-010 | HD BIP-39/44 `m/44'/1234'/...`, bech32 HRP `ufc1/tufc1/rufc1` | wallet | UFC-008 | ADR-0006/0010 | TODO |
+| UFC-011 | Replay protection: `chain_id` (1/2/3), nonce строго монотонный | core | UFC-006 | Инв. 2 | TODO |
+| UFC-012 | Детерминированный `genesis.json` + `EXPECTED_GENESIS_HASH`; pre-mint cap + параметры tail emission 0.6%/год | core | UFC-006 | Инв. 10; ADR-0012 | TODO |
+| UFC-013 | Лимиты `MAX_TX_SIZE/MAX_MESSAGE_SIZE/MAX_BATCH_TXS`; length-prefixed framing с проверкой до аллокации | net | UFC-006 | Инв. 8 | TODO |
+| UFC-014 | `tracing` structured logging; typed errors (`error.rs`); EventBus skeleton | core | UFC-004 | ARCHITECT §11 (anti-goals) | TODO |
+| UFC-015 | `docs/security/THREAT_MODEL.md`: STRIDE, векторы 1–28 | security | — | ARCHITECT §6 | TODO |
+| UFC-016 | `docs/spec/dag_consensus.tla` skeleton (safety: no conflicting certs finalized; liveness) | security | UFC-015 | ARCHITECT §3.17 | TODO |
+| UFC-017 | Reproducible builds: cosign + SLSA provenance в release CI | ops | UFC-005 | Инв. 14 | TODO |
+| UFC-018 | cargo-fuzz targets: serialize, framing | security | UFC-007 | ARCHITECT §3.17 | TODO |
+| UFC-019 | `analytics/BACKLOG.md` создан (этот документ), связан с ADR/spec | docs | UFC-001..003 | ROADMAP Этап 0 | DONE |
+| UFC-020 | README.md: позиционирование UFC (DAG + BFT + sharding + rollup + agent-native) | docs | — | ROADMAP Этап 0 | TODO |
+
+DoD Stage 0: тесты green на 3 платформах; golden-векторы; wallet roundtrip
+(sign/verify/replay-reject); genesis hash сверяется; threat model + TLA+
+ревьюнуты; reproducible builds в CI; changelog `0.1.0 — foundation`.
+
+---
+
+## Stage 1 — Ядро + WASM VM + SMT state (single-validator)
+
+Preconditions: Stage 0 закрыт.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-021 | Зафиксировать ADR-0007 (WASM/wasmi) | docs | UFC-020 | ADR-0007 | DONE |
+| UFC-022 | Зафиксировать ADR-0008 (SMT + witness v2, ZK-friendly) | docs | UFC-020 | ADR-0008 | DONE |
+| UFC-023 | Зафиксировать ADR-0014 (gas metering) | docs | UFC-020 | ADR-0014 | DONE |
+| UFC-024 | Зафиксировать ADR-0015 (precompiles) | docs | UFC-020 | ADR-0015 | DONE |
+| UFC-025 | `ufc-core/state.rs`: SMT, `apply_block/unapply_block` (чистые), `root_after(block) == block.state_root` | state | UFC-021..024 | ADR-0008; инв. 1 | TODO |
+| UFC-026 | Witness v2: `prove_storage/verify_storage_proof`, code preimages (`blake3(code)==code_hash`) | state | UFC-025 | ADR-0008 | TODO |
+| UFC-027 | Stateless verify: `verify_block_stateless` + light-client тест | state | UFC-026 | ADR-0008 | TODO |
+| UFC-028 | `ufc-vm-wasm`: wasmi runtime, host functions (secp256k1_verify, bls_verify, blake3, keccak, storage_read/write, call/delegatecall/staticcall, block_context, gas_left, emit_log) | vm | UFC-021 | ADR-0007 | TODO |
+| UFC-029 | Precompiles: ecrecover, sha256, keccak, blake3, bls_aggregate, modexp | vm | UFC-028 | ADR-0015 | TODO |
+| UFC-030 | Gas metering: instruction counting + host weights | vm | UFC-028 | ADR-0014 | TODO |
+| UFC-031 | VM limits: code 24KB, storage 1MB, depth 1024; reentrancy guard | vm | UFC-028 | Инв. (threat 20) | TODO |
+| UFC-032 | JSON ABI (+ задел на WIT) | vm | UFC-028 | ARCHITECT §3.2 | TODO |
+| UFC-033 | Tx-типы: `transfer` / `create` / `call` / `blob` (DA-заготовка) / `stake_deposit` / `stake_withdraw` | core | UFC-025 | ADR-0004/0018 (заготовки) | TODO |
+| UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | TODO |
+| UFC-035 | `ufc-core/economics.rs`: fixed block gas limit, `min_relay_fee` (фаза 0), `block_reward_at_epoch` | economics | UFC-033 | ADR-0019 (контур) | TODO |
+| UFC-036 | `ufc-core/governance.rs`: `consensus_version`, activation epoch механизм, UFIP struct | governance | UFC-033 | ADR-0012; инв. 22 | TODO |
+| UFC-037 | Differential testing wasmi vs wasmtime; fuzz vm/gas; regtest e2e tx→block→state→receipt | security | UFC-025..032 | ARCHITECT §3.17 | TODO |
+
+DoD Stage 1: single-node regtest полный цикл; deploy/call контрактов; witness
+verify проходит; fuzzing 0 crashes за 7 дней; changelog `0.2.0 — core + VM +
+state`.
+
+---
+
+## Stage 2 — DAG-mempool (Narwhal-слой)
+
+Preconditions: Stage 1 закрыт.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-038 | **ADR-0001 (Narwhal vs Hashgraph)** — ключевая развилка, до кода | docs | UFC-037 | ADR-0001 | DONE |
+| UFC-039 | `ufc-dag/worker.rs`: приём tx от api, батчи ≤MAX_BATCH_TXS, dissemination | dag | UFC-038 | ADR-0001 | TODO |
+| UFC-040 | `ufc-dag/primary.rs`: DagBlock{round, batch_hashes, certs[r-1]}, сбор подписей → Certificate (BLS 2f+1) | dag | UFC-039 | Инв. 3 | TODO |
+| UFC-041 | `round_manager.rs`: счётчик раундов, тайм-ауты пустых раундов, GC (commit + 3 раунда) | dag | UFC-040 | ADR-0001 | TODO |
+| UFC-042 | `cert_store.rs`: content-addressed хранение, LRU + RocksDB backing | dag | UFC-040 | ADR-0016 (контур) | TODO |
+| UFC-043 | `equivocation_guard.rs`: double-propose → typed slash-сигнал (исполнение — Stage 6) | dag | UFC-040 | Инв. 4 | TODO |
+| UFC-044 | `ufc-net`: DAG_* сообщения (batch/block/vote/cert), codecs + golden-векторы | net | UFC-038 | ADR-0009 | TODO |
+| UFC-045 | Rate limiting per peer per message-type; penalty/ban | net | UFC-044 | Инв. 9 | TODO |
+| UFC-046 | BLS12-381 ключи валидаторов, registration tx | net | UFC-008 | ADR-0006 | TODO |
+| UFC-047 | Комитет конфигурируется genesis/UFIP | governance | UFC-046 | ADR-0012 | TODO |
+| UFC-048 | Тесты: 4/7/10 валидаторов, byzantine primary (equivocation, бездействие), partition recovery | dag | UFC-039..044 | ROADMAP Этап 2 | TODO |
+| UFC-049 | Property test: tx у честного валидатора попадает в certified-блок при f Byzantine из 3f+1 | security | UFC-048 | Инв. 3 | TODO |
+| UFC-050 | Throughput smoke ≥10k tx/s на 7 валидаторах → `docs/ops/benchmarks.md` | ops | UFC-048 | ROADMAP Этап 2 | TODO |
+| UFC-051 | BLS агрегация: caching + batch verify | dag | UFC-040 | ROADMAP риски Этап 2 | TODO |
+
+DoD Stage 2: availability через сертификат `2f+1`; certificates верифицируются
+всеми; GC без потери данных ordering; changelog `0.3.0 — DAG mempool`.
+
+---
+
+## Stage 3 — BFT-ordering (Bullshark) + финальность + devnet
+
+Preconditions: Stage 2 закрыт.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-052 | **ADR-0002 (Bullshark vs Jolteon/HotStuff)** — до кода | docs | UFC-051 | ADR-0002 | DONE |
+| UFC-053 | `ufc-bft/ordering.rs`: fast path (лидер над 2f+1 cert'ами r) / slow path; детерминированный лог `(round, commit_rule, dag_block_id)` | bft | UFC-052 | Инв. 5; ADR-0002 | TODO |
+| UFC-054 | VRF leader selection пропорционально стейку | bft | UFC-053 | Инв. 21 | TODO |
+| UFC-055 | `finality.rs`: `FinalizedEvent`, light-client proof format (beacon headers + cert) | bft | UFC-053 | ADR-0017 (контур) | TODO |
+| UFC-056 | Fallback Jolteon/HotStuff (линейный режим) за feature flag — только деградация | bft | UFC-053 | ADR-0002 amendment | TODO |
+| UFC-057 | `ufc-node`: сборка validator-ноды (runtime, EventBus, конфигурация) | core | UFC-053 | ARCHITECT §9 | TODO |
+| UFC-058 | `tools/devnet/`: `ufc devnet start --validators N` — one-command local DAG network | ops | UFC-057 | ROADMAP Этап 3 | TODO |
+| UFC-059 | Sync engine: докачка DAG после checkpoint; разрыв цикла net↔ordering | net | UFC-053 | ADR-0017 (контур) | TODO |
+| UFC-060 | TLC model-checking commit-rule (safety/liveness, малые модели) | security | UFC-053; UFC-016 | dag_consensus.tla | TODO |
+| UFC-061 | Differential fuzz: реализация vs reference-модель (mini-interpreter) | security | UFC-060 | ROADMAP риски Этап 3 | TODO |
+| UFC-062 | Тесты: reorg невозможен после финальности; partition → slow path; leader equivocation → slash-сигнал | bft | UFC-053..056 | ROADMAP Этап 3 | TODO |
+| UFC-063 | Финальность P95 < 1 сек на healthy devnet (7 валидаторов) → benchmarks | ops | UFC-062 | ROADMAP DoD Этап 3 | TODO |
+
+DoD Stage 3: byte-identical линейный лог у всех честных узлов; devnet 7
+валидаторов + 3 агент-аккаунта tx→finalized→balance; TLC passes; changelog
+`0.4.0`.
+
+---
+
+## Stage 4 — Storage, sync, indexer-база
+
+Preconditions: Stage 3 закрыт. Параллельно со Stage 5.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-064 | Зафиксировать ADR-0016 (storage schema RocksDB CF) | docs | UFC-063 | ADR-0016 | DONE |
+| UFC-065 | Зафиксировать ADR-0017 (snapshot sync + witness wire) | docs | UFC-063 | ADR-0017 | DONE |
+| UFC-066 | `ufc-storage`: CF `beacon/dag/batches/certs/blobs/transactions/nonces/meta/peers`; `schema.rs` KeyPrefix | storage | UFC-064 | ADR-0016 | TODO |
+| UFC-067 | `migrations.rs`: versioned schema migrations | storage | UFC-066 | ADR-0016 | TODO |
+| UFC-068 | Snapshot sync per beacon (+ per-shard placeholder) | storage | UFC-065 | ADR-0017 | TODO |
+| UFC-069 | Witness wire relay: `GET_WITNESS/WITNESS`, capability negotiation | net | UFC-065 | ADR-0017 | TODO |
+| UFC-070 | Pruning: state старше N эпох; archival-режим | storage | UFC-066 | ARCHITECT §3.9 | TODO |
+| UFC-071 | Indices: address→balance, txid→round, batch_id→cert | storage | UFC-066 | ARCHITECT §3.9 | TODO |
+| UFC-072 | Метрики Prometheus: peers, rounds/s, cert latency, mempool, GC backlog | ops | UFC-066 | ROADMAP Этап 4 | TODO |
+| UFC-073 | Crash-recovery тесты (kill -9 между commit и persist) | security | UFC-066 | ROADMAP Этап 4 | TODO |
+| UFC-074 | Light client верифицирует финальность по beacon + witness по сети | state | UFC-069 | UFC-027 | TODO |
+| UFC-075 | docker-compose dev-окружение (node + metrics) | ops | UFC-072 | Ops track | TODO |
+
+DoD Stage 4: новый узел синхронизируется snapshot'ом; pruning уменьшает диск,
+archival полон; changelog `0.5.0`.
+
+---
+
+## Stage 5 — Dev-experience + AI agents (наследование Strangecoin)
+
+Preconditions: Stage 1 + Stage 3 закрыты; Stage 4 параллельно.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-076 | Зафиксировать ADR-0010 (agent orientation: agent = EOA) | docs | UFC-063 | ADR-0010 | DONE |
+| UFC-077 | Зафиксировать ADR-0011 (MCP + ACP фасады) | docs | UFC-063 | ADR-0011 | DONE |
+| UFC-078 | Зафиксировать ADR-0013 (профессиональный UI) | docs | UFC-063 | ADR-0013 | DONE |
+| UFC-079 | `ufc-api`: `eth_*`-совместимость + MetaMask smoke test | api | UFC-076..078 | ADR-0006 | TODO |
+| UFC-080 | `ufc_*` RPC: getRound, getCertificate, getShardStateRoot (typed stub), getReceiptStatus, getChannel (stub), getRollupBatch (stub), getFinality | api | UFC-079 | Инв. 29 (honesty) | TODO |
+| UFC-081 | `agent_getSession` (двухшаговый challenge), permission matrix, height-based TTL | api | UFC-079 | ADR-0010 | TODO |
+| UFC-082 | `agent_signAndSubmitBatch`, `agent_estimateTaskCost`, `agent_getActivity` | api | UFC-081 | ADR-0010/0011 | TODO |
+| UFC-083 | `agent_sponsorTx` (typed stub до paymaster Stage 8) | api | UFC-081 | Инв. 29 | TODO |
+| UFC-084 | `agent_acpSend` (relay поверх RPC) | api | UFC-081 | ADR-0011 | TODO |
+| UFC-085 | `ufc-mcp`: tools/resources (`chain://round/{r}`, `chain://shard/{s}` stub, `chain://channel/{id}` stub), stdio + HTTP+SSE | mcp | UFC-077 | ADR-0011 | TODO |
+| UFC-086 | MCP: детерминизм output + подпись ответов node-identity; pagination; session auth | mcp | UFC-085 | Инв. 23 | TODO |
+| UFC-087 | ACP: `ACP_NEGOTIATE/TASK/SETTLE/REVOKE`, escrow onchain (txid), lifecycle persisted | acp | UFC-084 | Инв. 25/26; ADR-0011 | TODO |
+| UFC-088 | ACP Timeout sweep + replay protection per (agent, counterparty) | acp | UFC-087 | Инв. 26 | TODO |
+| UFC-089 | SDK Rust: wallet, sign, submit, MCP-client, ACP-client | sdk | UFC-079..087 | ARCHITECT §9 | TODO |
+| UFC-090 | SDK TS (ts-rs codegen) | sdk | UFC-089 | ARCHITECT §9 | TODO |
+| UFC-091 | SDK Python | sdk | UFC-089 | ARCHITECT §9 | TODO |
+| UFC-092 | `docs/agents/cookbook.md` + SDK docs | docs | UFC-089..091 | Docs track | TODO |
+| UFC-093 | Devnet `--agents M --fund UFC`: funded агент-аккаунты | ops | UFC-093 | ROADMAP Этап 5 | TODO |
+| UFC-094 | Faucet: отдельный процесс, HD hot wallet, квоты, captcha seam, web UI | ops | UFC-093 | ROADMAP Этап 5 | TODO |
+| UFC-095 | `ufc-ui` design system: `tokens.toml` → egui tokens + web tokens.css; i18n en/ru/zh; WCAG AA CI-gate | ui | UFC-078 | Инв. 28; ADR-0013 | TODO |
+| UFC-096 | egui launcher: wallet, node dashboard (rounds/certs/committee), agent activity, tx detail, settings | ui | UFC-095 | ADR-0013 | TODO |
+| UFC-097 | Web-SPA explorer (rounds/certs/batches) — SolidJS+Vite+TS | ui | UFC-095 | ADR-0013 | TODO |
+| UFC-098 | Agent console (ACP inspector, escrow lifecycle, MCP playground) + faucet UI + docs site (mdBook) | ui | UFC-095..097 | ADR-0013 | TODO |
+| UFC-099 | `ufc-indexer`: GraphQL + activity index (agents, ACP, batches) | api | UFC-071 | ARCHITECT §9 | TODO |
+
+DoD Stage 5: MetaMask tx; MCP deterministic output; ACP two-agent сессия
+negotiate→task→settle (replay отклонён, Timeout sweep); SDK cookbook проходит;
+devnet multi-agent e2e (3 агента, ACP task chain); UI WCAG AA + i18n parity;
+changelog `0.6.0`.
+
+---
+
+## Stage 6 — Экономика и validator-слой
+
+Preconditions: Stage 4 + Stage 5 закрыты.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-100 | Зафиксировать ADR-0018 (staking/slashing) | docs | UFC-099 | ADR-0018 | DONE |
+| UFC-101 | Зафиксировать ADR-0019 (fee market EIP-1559-аналог + multidim) | docs | UFC-099 | ADR-0019 | DONE |
+| UFC-102 | Зафиксировать ADR-0020 (UFIP on-chain signaling) | docs | UFC-099 | ADR-0020 | DONE |
+| UFC-103 | Staking: депозиты/выводы, delegation с комиссией, epoch-ротация комитета | economics | UFC-100 | ADR-0018 | TODO |
+| UFC-104 | Slashing enforcement: double-propose, invalid cert, downtime, fork-signing; whistleblower rewards | economics | UFC-103 | Инв. 16; ADR-0018 | TODO |
+| UFC-105 | Max stake per validator 5% (анти централизация) | economics | UFC-103 | Инв. 21 | TODO |
+| UFC-106 | EIP-1559-аналог: base_fee ↔ загрузка; `fee_burned + fee_to_validator = total_fees` | economics | UFC-101 | ADR-0019 | TODO |
+| UFC-107 | Tail emission активация по формуле (параметр генезиса) | economics | UFC-012 | ADR-0019 | TODO |
+| UFC-108 | UFIP on-chain signaling: BLS-аттестация UFIP-hash, threshold 75% за 2 эпохи, activation epoch | governance | UFC-102 | Инв. 22; ADR-0020 | TODO |
+| UFC-109 | MEV: design ADR threshold encryption mempool (SCIP-gated); leaderless уже структурно | security | UFC-102 | ARCHITECT §7.4 | TODO |
+| UFC-110 | Epoch-ротация e2e: новый комитет подтверждает beacon-чекпоинт без ручного вмешательства | bft | UFC-103 | ROADMAP DoD Этап 6 | TODO |
+| UFC-111 | UFIP signaling e2e на devnet; slash-сценарии покрыты интеграционными тестами | security | UFC-108; UFC-104 | ROADMAP DoD Этап 6 | TODO |
+
+DoD Stage 6: fee invariant enforced; base_fee корректируется; UFIP e2e;
+changelog `0.7.0`.
+
+---
+
+## Stage 7 — Шардирование (Nightshade фаза A → Cerberus фаза B)
+
+Preconditions: Stage 3 + Stage 5 + Stage 6 закрыты.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-112 | **ADR-0003 (Nightshade фаза A / Cerberus фаза B; K и размер комитета)** — до кода | docs | UFC-111 | ADR-0003 | DONE |
+| UFC-113 | Зафиксировать ADR-0021 (cross-shard receipt протокол) | docs | UFC-112 | ADR-0021 | DONE |
+| UFC-114 | Зафиксировать ADR-0022 (resharding) | docs | UFC-112 | ADR-0022 | DONE |
+| UFC-115 | `ufc-shard`: shard committees (пересечение с beacon разрешено), per-shard DAG-mempool сабсеты | dag | UFC-112 | ADR-0003 | TODO |
+| UFC-116 | Beacon-блок содержит `state_roots[shard]` + счётчики receipts | core | UFC-115 | Инв. 6 | TODO |
+| UFC-117 | Cross-shard 2-phase receipts; `receipt_id` per (src,dst) — exactly-once | core | UFC-116 | Инв. 7; ADR-0021 | TODO |
+| UFC-118 | Принудительное включение pending receipts; лимит глубины receipt-цепочек | core | UFC-117 | Threat 9 | TODO |
+| UFC-119 | Hidden-shard защита: beacon re-validation sampling | security | UFC-115 | Инв. 27 | TODO |
+| UFC-120 | Light client: per-shard witnesses, агрегат в beacon | state | UFC-115 | ADR-0008/0017 | TODO |
+| UFC-121 | Resharding: split по account-prefix через beacon-чекпоинт + UFIP + activation epoch | core | UFC-116 | ADR-0022 | TODO |
+| UFC-122 | Devnet K=4 шарда, cross-shard e2e (transfer A→B→C через 2 шарда) | ops | UFC-117 | ROADMAP Этап 7 | TODO |
+| UFC-123 | Метрики: receipt latency, per-shard throughput | ops | UFC-122 | ROADMAP Этап 7 | TODO |
+| UFC-124 | Property test: receipt ровно один раз (дублирование/потеря receipts) | security | UFC-117 | Инв. 7 | TODO |
+| UFC-125 | Throughput масштабируется ~линейно по K (benchmarks, 2 значения K) | ops | UFC-122 | ROADMAP DoD Этап 7 | TODO |
+| UFC-126 | Resharding e2e на devnet (K=4 → 8) | ops | UFC-121 | ROADMAP DoD Этап 7 | TODO |
+| UFC-127 | Фаза B (Cerberus confirmation certificates): UFIP draft (включение — отдельный UFIP) | governance | UFC-124 | ADR-0003 | TODO |
+| UFC-128 | `docs/spec/shard_spec.md`: протокол receipts, counters, resharding | docs | UFC-117..121 | Docs track | TODO |
+
+DoD Stage 7: cross-shard tx финализируется, exactly-once; линейный масштаб по
+K; resharding e2e; changelog `0.8.0 — sharding phase A`.
+
+---
+
+## Stage 8 — Rollup (zkVM) + Channels
+
+Preconditions: Stage 1 + Stage 3 (для rollup); Stage 5 (для channels).
+Параллельно со Stage 7.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-129 | **ADR-0004 (zk-rollup на zkVM + DA blobs)** — до кода | docs | UFC-037 | ADR-0004 | DONE |
+| UFC-130 | **ADR-0005 (payment/state channels + ACP escrow mode)** — до кода | docs | UFC-099 | ADR-0005 | DONE |
+| UFC-131 | `blob` tx: DA через Narwhal-сертификаты (инвариант #18); data-fee market | core | UFC-129 | Инв. 18; ADR-0004 | TODO |
+| UFC-132 | zkVM интеграция: `tools/prover/` (отдельный сервис), proof исполнения RollupBatch | vm | UFC-129 | ADR-0004 | TODO |
+| UFC-133 | L1 bridge: precompile + WASM-контракт `verify_proof(frame)` | core | UFC-132 | Инв. 17; ADR-0004 | TODO |
+| UFC-134 | Sequencer v1 (single): ordering-обязательство в DAG, slash за нарушение | core | UFC-131 | ADR-0004; threat 12 | TODO |
+| UFC-135 | Shared sequencing v2 (через DAG-сертификаты): UFIP draft | governance | UFC-134 | ADR-0004 amendment | TODO |
+| UFC-136 | Bridge: BridgeDeposit (мгновенно) / BridgeWithdraw (по proof) | core | UFC-133 | ADR-0004 | TODO |
+| UFC-137 | Forced-inclusion exit hatch (анти censoring секвенсора) | core | UFC-134 | Threat 12/14 | TODO |
+| UFC-138 | Differential testing zkVM vs wasmi (same result на корпусе контрактов) | security | UFC-132 | ARCHITECT §3.17 | TODO |
+| UFC-139 | Rollup e2e: deposit→batch→proof→verify→withdraw; invalid proof отвергается | security | UFC-136 | Инв. 17 | TODO |
+| UFC-140 | `channel-rules.rs`: seq-монотонность, challenge period T эпох, спор по max-seq | core | UFC-130 | Инв. 19/20 | TODO |
+| UFC-141 | ChannelOpen/Update/Close/Dispute (cooperative + dispute) | core | UFC-140 | ADR-0005 | TODO |
+| UFC-142 | State-channel режим (app-state в update) | core | UFC-141 | ADR-0005 | TODO |
+| UFC-143 | ACP: `ESCROW_MODE = channel`; `agent_channelOpen/Pay/Close`; settlement по channel seq | acp | UFC-141 | ADR-0005/0011 | TODO |
+| UFC-144 | Paymaster-канал: спонсирование gas агентам через канал | core | UFC-143 | ARCHITECT §3.8 | TODO |
+| UFC-145 | Per-account channel limit + min deposit (анти channel-spam) | core | UFC-141 | Threat (channel spam) | TODO |
+| UFC-146 | Channel-экраны в explorer/agent-console (lifecycle, dispute status) | ui | UFC-141 | ADR-0013 | TODO |
+| UFC-147 | Channel e2e: 10k off-chain updates → cooperative close 1 tx; stale-state dispute отвергнут; ACP 2 агента × 1000 micropayments без on-chain tx | security | UFC-143 | ROADMAP DoD Этап 8 | TODO |
+
+DoD Stage 8: rollup e2e; forced inclusion при отключённом секвенсоре; channel
+dispute работает; changelog `0.9.0`.
+
+---
+
+## Stage 9 — Security, formal verification, audit
+
+Preconditions: Stage 7 + Stage 8 закрыты.
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-148 | Зафиксировать ADR-0023 (выбор аудиторской фирмы) | docs | UFC-159 | ADR-0023 | DONE |
+| UFC-149 | Зафиксировать ADR-0024 (scope bug bounty) | docs | UFC-159 | ADR-0024 | DONE |
+| UFC-150 | TLA+ полные модели: DAG consensus (fast/slow), sharding receipts, channels disputes, rollup bridge | security | UFC-150 | dag_consensus.tla и др. | TODO |
+| UFC-151 | K-framework / spec-семантика WASM subset | security | UFC-150 | ROADMAP Этап 9 | TODO |
+| UFC-152 | Внешний аудит: consensus → sharding → rollup/channels → agents | security | UFC-148 | ADR-0023 | TODO |
+| UFC-153 | Аудит-отчёт опубликован (`docs/security/AUDIT_REPORTS/`), findings закрыты | security | UFC-152 | ROADMAP Этап 9 | TODO |
+| UFC-154 | Fuzzing: 0 crashes за 30 дней; continuous fuzzing в CI | security | UFC-154 | Инв. 30 | TODO |
+| UFC-155 | Bug bounty (Immunefi), SLA < 48h | security | UFC-149 | ADR-0024 | TODO |
+| UFC-156 | Shadow-net: replay testnet-эпох на staging; upgrade rehearsal перед каждым UFIP activation | ops | UFC-150 | ROADMAP Этап 9 | TODO |
+| UFC-157 | Mainnet readiness: genesis ceremony (multi-party, reproducible) | governance | UFC-156 | Инв. 10 | TODO |
+| UFC-158 | Seed-ноды, operator runbooks, validator onboarding docs | docs | UFC-156 | Ops track | TODO |
+| UFC-159 | Reproducible builds SLSA L3 verified; changelog `1.0.0 — mainnet candidate` | ops | UFC-152..157 | Инв. 14 | TODO |
+
+DoD Stage 9: TLC passes на всех моделях; audit report published; SLSA L3;
+changelog `1.0.0`.
+
+---
+
+## Сквозные треки (Security / Governance / Docs / Ops)
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-160 | STRIDE maintenance: PR с новым вектором атаки обязан обновить THREAT_MODEL.md | security | UFC-015 | Threat model | TODO |
+| UFC-161 | Квартальный fuzz-отчёт (crashes, coverage targets) | security | UFC-018 | ARCHITECT §3.17 | TODO |
+| UFC-162 | UFIP процесс: шаблон + реестр (`docs/UFIP/`); очередь: фаза B, shared sequencing, threshold encryption, state expiry, Block-STM | governance | UFC-003 | ADR-0012 | TODO |
+| UFC-163 | CONTRIBUTING.md (правила PR, чек-лист ARCHITECT §13) | docs | UFC-019 | ARCHITECT §13 | TODO |
+| UFC-164 | Индекс ADR: `docs/ADR/README.md` (таблица 0001–0024 со статусами) | docs | UFC-001..149 | docs/ADR/ | DONE |
+| UFC-165 | OpenAPI спецификация JSON-RPC (eth_*/ufc_*/agent_*) | docs | UFC-079..084 | Docs track | TODO |
+| UFC-166 | Спеки протоколов: `wire_format`, `acp_messages`, `mcp_server`, `ui_professional` | docs | UFC-044..086 | docs/spec/ | TODO |
+| UFC-167 | Спеки Stage 7/8: shard protocol, rollup bridge, channel protocol | docs | UFC-117..141 | Docs track | TODO |
+| UFC-168 | Operator guides (запуск, мониторинг, апгрейды) | docs | UFC-158 | Ops track | TODO |
+| UFC-169 | Benchmark regression gate в CI (порог из benchmarks.md) | ops | UFC-050..063 | Ops track | TODO |
+| UFC-170 | gh-pages docs-site deploy (mdBook) | ops | UFC-098 | Ops track | TODO |
+| UFC-171 | Мониторинг/алертинг testnet-валидаторов (stale rounds, timeouts, slashing) | ops | UFC-072 | Ops track | TODO |
+| UFC-172 | Release automation: changelog-driven versioning, cosign, SLSA | ops | UFC-017 | Инв. 14 | TODO |
+| UFC-173 | Периодический аудит чек-листа ARCHITECT §13: инварианты 1–30 enforce на каждом DoD | security | UFC-160 | ARCHITECT §13 | TODO |
+
+---
+
+## Связь с другими документами
+
+- `analytics/ARCHITECT.md` — целевая архитектура, инварианты §5, threat model §6.
+- `analytics/ROADMAP.md` — стадии 0–9, зависимости, per-stage DoD.
+- `docs/ADR/0001..0024` — архитектурные решения (индекс: `docs/ADR/README.md`).
+- `docs/UFIP/` — процесс консенсус-изменений (после genesis freeze).
+
+**Принцип ведения:** BACKLOG обновляется в том же коммите, который двигает
+задачу; ни один item не остается без ADR/spec-ссылки; статусы не «списывают»
+работу — незакрытая задача переоткрывается с новым ID и ссылкой на старый.
