@@ -9,3 +9,6 @@ repository.workspace = true
 [dependencies]
 ufc-core = { path = "../ufc-core" }
 thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -11,4 +11,9 @@ ufc-core = { path = "../ufc-core" }
 ufc-net = { path = "../ufc-net" }
 ufc-storage = { path = "../ufc-storage" }
 ufc-wallet = { path = "../ufc-wallet" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
 thiserror.workspace = true
+
+[lints]
+workspace = true
