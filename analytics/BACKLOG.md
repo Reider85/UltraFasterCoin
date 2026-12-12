@@ -27,7 +27,7 @@ Strangecoin»).
 
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
-| Stage 0 — Фундамент | UFC-001..020 | 20 | 7 |
+| Stage 0 — Фундамент | UFC-001..020 | 20 | 9 |
 | Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 0 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
@@ -38,7 +38,7 @@ Strangecoin»).
 | Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
-| **Всего** | UFC-001..173 | **173** | **7** |
+| **Всего** | UFC-001..173 | **173** | **9** |
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -57,8 +57,8 @@ Preconditions: пустой репозиторий (LICENSE Apache-2.0 в кор
 | UFC-003 | Зафиксировать ADR-0012 (governance: UFIP + activation epoch) | docs | — | ADR-0012 | DONE |
 | UFC-004 | Workspace skeleton: crates `ufc-core`, `ufc-net`, `ufc-storage`, `ufc-wallet`, `ufc-node`, `ufc-api` + правила зависимостей §9.1 | core | — | ARCHITECT §9.1 | DONE (P0-01) |
 | UFC-005 | CI: 3 платформы, gate `cargo test` + `clippy -D warnings` | ops | UFC-004 | ROADMAP DoD | DONE (P0-02) |
-| UFC-006 | `ufc-core/serialize.rs`: каноническая бинарная кодировка tx/genesis, `txid` (blake3), `format_version` | core | UFC-004 | Инв. 11 | TODO |
-| UFC-007 | Golden-векторы сериализации + proptest (roundtrip, каноничность) | security | UFC-006 | ARCHITECT §3.1 | TODO |
+| UFC-006 | `ufc-core/serialize.rs`: каноническая бинарная кодировка tx/genesis, `txid` (blake3), `format_version` | core | UFC-004 | Инв. 11 | DONE (P0-03) |
+| UFC-007 | Golden-векторы сериализации + proptest (roundtrip, каноничность) | security | UFC-006 | ARCHITECT §3.1 | DONE (P0-03) |
 | UFC-008 | `ufc-wallet`: secp256k1 ECDSA, подпись канонических байтов | wallet | UFC-006 | ADR-0006 | TODO |
 | UFC-009 | Keystore AES-256-GCM + PBKDF2 ≥210k; `OperatorKeystore`/`AgentKeystore` compile-time split | wallet | UFC-008 | Инв. 24; ADR-0010 | TODO |
 | UFC-010 | HD BIP-39/44 `m/44'/1234'/...`, bech32 HRP `ufc1/tufc1/rufc1` | wallet | UFC-008 | ADR-0006/0010 | TODO |
