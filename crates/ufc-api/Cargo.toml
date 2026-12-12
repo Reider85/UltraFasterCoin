@@ -1,0 +1,11 @@
+[package]
+name = "ufc-api"
+description = "Публичные интерфейсы UltraFasterCoin: JSON-RPC (eth_*/ufc_*/agent_*) и CLI (ARCHITECT §3.12)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ufc-node = { path = "../ufc-node" }
+thiserror.workspace = true

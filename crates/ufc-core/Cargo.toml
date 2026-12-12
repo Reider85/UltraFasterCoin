@@ -1,0 +1,10 @@
+[package]
+name = "ufc-core"
+description = "Чистое ядро UltraFasterCoin: каноническая сериализация и правила консенсуса (0 I/O)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true

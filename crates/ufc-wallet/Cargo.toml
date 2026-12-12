@@ -1,0 +1,11 @@
+[package]
+name = "ufc-wallet"
+description = "Криптография ключей UltraFasterCoin: secp256k1, BLS, HD, keystore, key isolation (ARCHITECT §3.10)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ufc-core = { path = "../ufc-core" }
+thiserror.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "ufc-net"
+description = "P2P-транспорт UltraFasterCoin: TCP + Noise XX, framed codecs (ARCHITECT §3.11)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ufc-core = { path = "../ufc-core" }
+thiserror.workspace = true

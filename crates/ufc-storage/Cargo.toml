@@ -1,0 +1,11 @@
+[package]
+name = "ufc-storage"
+description = "Персистентность UltraFasterCoin: RocksDB column families, schema и миграции (ARCHITECT §3.9)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ufc-core = { path = "../ufc-core" }
+thiserror.workspace = true

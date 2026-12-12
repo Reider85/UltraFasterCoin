@@ -27,7 +27,7 @@ Strangecoin»).
 
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
-| Stage 0 — Фундамент | UFC-001..020 | 20 | 4 |
+| Stage 0 — Фундамент | UFC-001..020 | 20 | 5 |
 | Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 0 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
@@ -38,7 +38,7 @@ Strangecoin»).
 | Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
-| **Всего** | UFC-001..173 | **173** | **4** |
+| **Всего** | UFC-001..173 | **173** | **5** |
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -55,7 +55,7 @@ Preconditions: пустой репозиторий (LICENSE Apache-2.0 в кор
 | UFC-001 | Зафиксировать ADR-0006 (криптография: secp256k1 + BLS12-381 + blake3/keccak) | docs | — | ADR-0006; наследование Strangecoin ADR-0001/0003 | DONE |
 | UFC-002 | Зафиксировать ADR-0009 (P2P: TCP + Noise XX, собственный стек) | docs | — | ADR-0009 | DONE |
 | UFC-003 | Зафиксировать ADR-0012 (governance: UFIP + activation epoch) | docs | — | ADR-0012 | DONE |
-| UFC-004 | Workspace skeleton: crates `ufc-core`, `ufc-net`, `ufc-storage`, `ufc-wallet`, `ufc-node`, `ufc-api` + правила зависимостей §9.1 | core | — | ARCHITECT §9.1 | TODO |
+| UFC-004 | Workspace skeleton: crates `ufc-core`, `ufc-net`, `ufc-storage`, `ufc-wallet`, `ufc-node`, `ufc-api` + правила зависимостей §9.1 | core | — | ARCHITECT §9.1 | DONE (P0-01) |
 | UFC-005 | CI: 3 платформы, gate `cargo test` + `clippy -D warnings` | ops | UFC-004 | ROADMAP DoD | TODO |
 | UFC-006 | `ufc-core/serialize.rs`: каноническая бинарная кодировка tx/genesis, `txid` (blake3), `format_version` | core | UFC-004 | Инв. 11 | TODO |
 | UFC-007 | Golden-векторы сериализации + proptest (roundtrip, каноничность) | security | UFC-006 | ARCHITECT §3.1 | TODO |

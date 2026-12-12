@@ -1,0 +1,14 @@
+[package]
+name = "ufc-node"
+description = "Сборка узла UltraFasterCoin: runtime, EventBus, конфигурация (ARCHITECT §9)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ufc-core = { path = "../ufc-core" }
+ufc-net = { path = "../ufc-net" }
+ufc-storage = { path = "../ufc-storage" }
+ufc-wallet = { path = "../ufc-wallet" }
+thiserror.workspace = true
