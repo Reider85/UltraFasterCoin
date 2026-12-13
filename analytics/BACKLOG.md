@@ -81,6 +81,21 @@ DoD Stage 0: тесты green на 3 платформах; golden-векторы
 (sign/verify/replay-reject); genesis hash сверяется; threat model + TLA+
 ревьюнуты; reproducible builds в CI; changelog `0.1.0 — foundation`.
 
+Сверка P0-10 (сводный промпт, нового UFC ID не вводит): интеграционный тест
+`crates/ufc-node/tests/stage0_integration.rs` (keystore → HD → canonical tx →
+sign/verify → replay → framing → genesis hash) и запись `CHANGELOG.md`
+`0.1.0 — foundation` созданы. DoD-пункты по golden-векторам, wallet
+roundtrip, genesis, reproducible builds и changelog закрыты
+(UFC-004..014, UFC-017..020 — `DONE`). Переносы:
+- `UFC-015`/`UFC-016` остаются `IN PROGRESS (P0-07)`: черновики готовы,
+  пункт «ревьюнуты» исполняет ревьюер коммитом (правило commit-linked).
+- UI-фундамент P0-11..P0-14 (UFC-174..177) не реализован на момент 0.1.0:
+  P0-10 зависит только от P0-01..P0-09 (`prompt-stage0.md` §8), промпты
+  P0-11..P0-14 исполняются следующими коммитами; в `CHANGELOG.md` помечен
+  как запланированный. UFC-095..098 остаются `TODO` (Stage 5).
+
+Счётчик DONE в сводке не меняется (18/20): P0-10 не добавляет новый UFC ID.
+
 ---
 
 ## Stage 1 — Ядро + WASM VM + SMT state (single-validator)
