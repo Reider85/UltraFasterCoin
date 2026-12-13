@@ -10,5 +10,10 @@ repository.workspace = true
 ufc-core = { path = "../ufc-core" }
 thiserror.workspace = true
 
+[dev-dependencies]
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
 [lints]
 workspace = true

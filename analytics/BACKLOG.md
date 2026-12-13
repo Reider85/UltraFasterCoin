@@ -27,7 +27,7 @@ Strangecoin»).
 
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
-| Stage 0 — Фундамент | UFC-001..020 | 20 | 14 |
+| Stage 0 — Фундамент | UFC-001..020 | 20 | 16 |
 | Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 0 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
@@ -38,7 +38,7 @@ Strangecoin»).
 | Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
-| **Всего** | UFC-001..173 | **173** | **14** |
+| **Всего** | UFC-001..173 | **173** | **16** |
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -64,12 +64,12 @@ Preconditions: пустой репозиторий (LICENSE Apache-2.0 в кор
 | UFC-010 | HD BIP-39/44 `m/44'/1234'/...`, bech32 HRP `ufc1/tufc1/rufc1` | wallet | UFC-008 | ADR-0006/0010 | DONE (P0-04) |
 | UFC-011 | Replay protection: `chain_id` (1/2/3), nonce строго монотонный | core | UFC-006 | Инв. 2 | DONE (P0-05) |
 | UFC-012 | Детерминированный `genesis.json` + `EXPECTED_GENESIS_HASH`; pre-mint cap + параметры tail emission 0.6%/год | core | UFC-006 | Инв. 10; ADR-0012 | DONE (P0-05) |
-| UFC-013 | Лимиты `MAX_TX_SIZE/MAX_MESSAGE_SIZE/MAX_BATCH_TXS`; length-prefixed framing с проверкой до аллокации | net | UFC-006 | Инв. 8 | TODO |
+| UFC-013 | Лимиты `MAX_TX_SIZE/MAX_MESSAGE_SIZE/MAX_BATCH_TXS`; length-prefixed framing с проверкой до аллокации | net | UFC-006 | Инв. 8 | DONE (P0-06) |
 | UFC-014 | `tracing` structured logging; typed errors (`error.rs`); EventBus skeleton | core | UFC-004 | ARCHITECT §11 (anti-goals) | DONE (P0-02) |
 | UFC-015 | `docs/security/THREAT_MODEL.md`: STRIDE, векторы 1–28 | security | — | ARCHITECT §6 | TODO |
 | UFC-016 | `docs/spec/dag_consensus.tla` skeleton (safety: no conflicting certs finalized; liveness) | security | UFC-015 | ARCHITECT §3.17 | TODO |
 | UFC-017 | Reproducible builds: cosign + SLSA provenance в release CI | ops | UFC-005 | Инв. 14 | TODO |
-| UFC-018 | cargo-fuzz targets: serialize, framing | security | UFC-007 | ARCHITECT §3.17 | TODO |
+| UFC-018 | cargo-fuzz targets: serialize, framing | security | UFC-007 | ARCHITECT §3.17 | DONE (P0-06) |
 | UFC-019 | `analytics/BACKLOG.md` создан (этот документ), связан с ADR/spec | docs | UFC-001..003 | ROADMAP Этап 0 | DONE |
 | UFC-020 | README.md: позиционирование UFC (DAG + BFT + sharding + rollup + agent-native) | docs | — | ROADMAP Этап 0 | TODO |
 

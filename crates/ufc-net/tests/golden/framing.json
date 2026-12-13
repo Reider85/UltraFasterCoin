@@ -1,0 +1,14 @@
+{
+  "vectors": [
+    {
+      "name": "hello",
+      "payload_hex": "68656c6c6f",
+      "frame_hex": "0500000068656c6c6f"
+    },
+    {
+      "name": "ping",
+      "payload_hex": "70696e67",
+      "frame_hex": "0400000070696e67"
+    }
+  ]
+}
