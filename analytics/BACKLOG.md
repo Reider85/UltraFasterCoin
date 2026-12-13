@@ -40,6 +40,10 @@ Strangecoin»).
 | Сквозные треки | UFC-160..173 | 14 | 0 |
 | **Всего** | UFC-001..173 | **173** | **16** |
 
+UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
+`dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
+учтены (статус меняет ревьюер коммитом, правило commit-linked).
+
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
 `ops`, `docs`. «Инв. N» — инвариант N из ARCHITECT §5.
@@ -66,8 +70,8 @@ Preconditions: пустой репозиторий (LICENSE Apache-2.0 в кор
 | UFC-012 | Детерминированный `genesis.json` + `EXPECTED_GENESIS_HASH`; pre-mint cap + параметры tail emission 0.6%/год | core | UFC-006 | Инв. 10; ADR-0012 | DONE (P0-05) |
 | UFC-013 | Лимиты `MAX_TX_SIZE/MAX_MESSAGE_SIZE/MAX_BATCH_TXS`; length-prefixed framing с проверкой до аллокации | net | UFC-006 | Инв. 8 | DONE (P0-06) |
 | UFC-014 | `tracing` structured logging; typed errors (`error.rs`); EventBus skeleton | core | UFC-004 | ARCHITECT §11 (anti-goals) | DONE (P0-02) |
-| UFC-015 | `docs/security/THREAT_MODEL.md`: STRIDE, векторы 1–28 | security | — | ARCHITECT §6 | TODO |
-| UFC-016 | `docs/spec/dag_consensus.tla` skeleton (safety: no conflicting certs finalized; liveness) | security | UFC-015 | ARCHITECT §3.17 | TODO |
+| UFC-015 | `docs/security/THREAT_MODEL.md`: STRIDE, векторы 1–28 | security | — | ARCHITECT §6 | IN PROGRESS (P0-07) |
+| UFC-016 | `docs/spec/dag_consensus.tla` skeleton (safety: no conflicting certs finalized; liveness) | security | UFC-015 | ARCHITECT §3.17 | IN PROGRESS (P0-07) |
 | UFC-017 | Reproducible builds: cosign + SLSA provenance в release CI | ops | UFC-005 | Инв. 14 | TODO |
 | UFC-018 | cargo-fuzz targets: serialize, framing | security | UFC-007 | ARCHITECT §3.17 | DONE (P0-06) |
 | UFC-019 | `analytics/BACKLOG.md` создан (этот документ), связан с ADR/spec | docs | UFC-001..003 | ROADMAP Этап 0 | DONE |
