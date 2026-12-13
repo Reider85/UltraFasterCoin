@@ -7,8 +7,22 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+aes-gcm.workspace = true
+bech32.workspace = true
+bip32.workspace = true
+blake3.workspace = true
+blst.workspace = true
+pbkdf2.workspace = true
+rand.workspace = true
+secp256k1.workspace = true
+sha2.workspace = true
 ufc-core = { path = "../ufc-core" }
 thiserror.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

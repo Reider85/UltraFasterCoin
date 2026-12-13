@@ -1,0 +1,42 @@
+{
+  "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+  "derivations": [
+    {
+      "path": "m/44'/1234'/0'/0/0",
+      "secret_hex": "798eb0f415d887d67375584b77dd0cc37fc42f258428e25be4c1f8119d1d164b",
+      "pubkey_hex": "02ccf1b24c9b055a0f02d1e75e6332763bcaa7f5be6661fe55ecebe8935eb602aa"
+    },
+    {
+      "path": "m/44'/1234'/7'",
+      "secret_hex": "423968415c750c3047243baf5e7217feeea4bf84dbd9af23c250e22417d0b5fb",
+      "pubkey_hex": "0374d7cb6613d604507c14019b80eedc5a2a68e4a0ffcc1b55e55320958cb3d27c"
+    },
+    {
+      "path": "m/44'/1234'/7'/0/2",
+      "secret_hex": "f53f034f106c4fba79d6109a77d0b78199484f331890953546a179a907c1259e",
+      "pubkey_hex": "037ae0886df9d93abb31456641c943895a32a0d29076a3ad1f8507cb4b5b1724d4"
+    },
+    {
+      "path": "m/44'/1234'/7'/1/3",
+      "secret_hex": "a0a26cbc60eea5dc9f2ba16bd66ebaab0322f929e394c122658de16570d8434d",
+      "pubkey_hex": "030b01494dc93227e76bb9dc7ecb6099d9bc162efc9123a55a10a74d1a54a29ff4"
+    }
+  ],
+  "addresses": [
+    {
+      "chain_id": 1,
+      "pubkey_hex": "02ccf1b24c9b055a0f02d1e75e6332763bcaa7f5be6661fe55ecebe8935eb602aa",
+      "address": "ufc1qtx0rvjvnvz45rcz68n4ucejwcau4fl4henxrlj4an473y67kcp25ku3497"
+    },
+    {
+      "chain_id": 2,
+      "pubkey_hex": "02ccf1b24c9b055a0f02d1e75e6332763bcaa7f5be6661fe55ecebe8935eb602aa",
+      "address": "tufc1qtx0rvjvnvz45rcz68n4ucejwcau4fl4henxrlj4an473y67kcp25an4t6t"
+    },
+    {
+      "chain_id": 3,
+      "pubkey_hex": "02ccf1b24c9b055a0f02d1e75e6332763bcaa7f5be6661fe55ecebe8935eb602aa",
+      "address": "rufc1qtx0rvjvnvz45rcz68n4ucejwcau4fl4henxrlj4an473y67kcp2582fnlr"
+    }
+  ]
+}
