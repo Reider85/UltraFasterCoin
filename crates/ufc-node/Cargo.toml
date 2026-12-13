@@ -11,9 +11,14 @@ ufc-core = { path = "../ufc-core" }
 ufc-net = { path = "../ufc-net" }
 ufc-storage = { path = "../ufc-storage" }
 ufc-wallet = { path = "../ufc-wallet" }
+serde.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
 
 [lints]
 workspace = true

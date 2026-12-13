@@ -1,0 +1,9 @@
+{
+  "chain_id": 2,
+  "allocations": [
+    { "address": "tufc1alice", "amount": 600000000 },
+    { "address": "tufc1bob", "amount": 400000000 }
+  ],
+  "pre_mint_cap": 1000000000,
+  "tail_emission_bps": 60
+}
