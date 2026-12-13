@@ -4,6 +4,13 @@
 
 *The successor experiment to [strangecoin](https://github.com/Reider85/strangecoin): same agent-native DNA, no PoW, no legacy — every layer designed for scale from the first commit.*
 
+[![CI](https://github.com/Reider85/UltraFasterCoin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Reider85/UltraFasterCoin/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Stage 0 — Foundation](https://img.shields.io/badge/status-stage--0--foundation-FFB347)](analytics/ROADMAP.md)
+[![AI-Agent Native](https://img.shields.io/badge/AI--agent-MCP%20%7C%20ACP%20%7C%20channels-blueviolet)](docs/ADR/0010-agent-orientation-agent-equals-eoa.md)
+[![Consensus](https://img.shields.io/badge/consensus-Narwhal%20%2B%20Bullshark-2ea44f)](docs/ADR/0001-dag-mempool-narwhal-vs-hashgraph.md)
+[![GitHub stars](https://img.shields.io/github/stars/Reider85/UltraFasterCoin?style=social)](https://github.com/Reider85/UltraFasterCoin/stargazers)
+
 ---
 
 ## Why you should care
