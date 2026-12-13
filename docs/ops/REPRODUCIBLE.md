@@ -1,0 +1,117 @@
+# REPRODUCIBLE.md — Воспроизводимые сборки UltraFasterCoin
+
+**Версия:** 0.1 (Stage 0)
+**Дата:** 2026-12-13
+**Источник:** `analytics/ARCHITECT.md` §3.17, §5 (инвариант #14), §6 (вектор 28);
+`analytics/ROADMAP.md` (Этап 0); `analytics/prompt-stage0.md` P0-08;
+`analytics/BACKLOG.md` (UFC-017).
+
+Документ описывает фактическое состояние на Stage 0: release CI собирает
+детерминированный Linux-артефакт, подписывает его keyless-подписью cosign и
+выпускает SLSA provenance через reusable workflow. SLSA Level 3 — цель Stage 9
+(UFC-159), здесь она не заявлена.
+
+## Что делает `.github/workflows/release.yml`
+
+Workflow запускается при push тега `v*` (ручной вариант — создание и push тега).
+Jobs:
+
+| Job | Действие | Результат |
+|-----|----------|-----------|
+| `build` | `cargo build --locked --release` на `ubuntu-latest`, тулчейн из `rust-toolchain.toml`, фиксированный `SOURCE_DATE_EPOCH` | `ufc-node-x86_64-unknown-linux-gnu`, `SHA256SUMS.txt` |
+| `repro-check` | две чистые сборки (`cargo clean` между ними), сравнение SHA256 | fail при расхождении хэшей |
+| `sign` | `cosign sign-blob --yes --bundle` через GitHub OIDC, без секретов в репозитории | `ufc-node-x86_64-unknown-linux-gnu.sigstore.json` |
+| `provenance` | `slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0` | `ufc-node.intoto.jsonl` |
+| `verify` | `sha256sum -c`, `cosign verify-blob`, `slsa-verifier verify-artifact`, затем публикация ассетов релиза | зелёный job = dry-run успешен |
+
+Права минимальны: `build`/`repro-check` — `contents: read`, `sign` —
+`id-token: write`, `provenance` — `actions: read`, `contents: write`,
+`id-token: write`, `verify` — `contents: write`. Секреты в репозитории не
+используются (инвариант #15): подпись keyless через GitHub OIDC.
+
+`SOURCE_DATE_EPOCH` зафиксирован как `1700000000`.
+**TODO(ADR-0025):** зафиксировать каноническую среду сборки (значение эпохи,
+список таргетов, политику обновления тулчейна) отдельным ADR.
+
+## Честная оговорка о детерминизме
+
+Byte-идентичность гарантируется только в рамках одной среды: **ОС + target
+triple + версия тулчейна + `--locked` + флаги сборки**. Хэш Linux-артефакта из
+CI не обязан совпадать со сборкой на Windows или macOS. `rustc` напрямую не
+потребляет `SOURCE_DATE_EPOCH` (в отличие от инструментов GNU); переменная
+зафиксирована для совместимости со средой сборки, а детерминизм здесь дают
+закреплённый `1.97.1` из `rust-toolchain.toml`, `--locked` (Cargo.lock в репо)
+и отсутствие отладочной информации в release-профиле. На MSVC дополнительно
+нужен `-C link-arg=/Brepro`: без него `link.exe` вписывает в PE timestamp и
+GUID, и две чистые сборки дают разные хэши (проверено 2026-12-13). Флаг
+MSVC-специфичен, поэтому в Linux-релиз он не добавляется. Кросс-платформенная
+идентичность и SLSA L3 — вне объёма Stage 0.
+
+## Локальная проверка «сборка дважды»
+
+### Linux (та же среда, что в CI)
+
+```bash
+export SOURCE_DATE_EPOCH=1700000000
+cargo clean && cargo build --locked --release
+sha256sum target/release/ufc-node > /tmp/ufc-hash-1
+cargo clean && cargo build --locked --release
+sha256sum target/release/ufc-node > /tmp/ufc-hash-2
+cmp /tmp/ufc-hash-1 /tmp/ufc-hash-2
+```
+
+### Windows (PowerShell, target `x86_64-pc-windows-msvc`)
+
+```powershell
+$env:SOURCE_DATE_EPOCH = '1700000000'
+$env:RUSTFLAGS = '-C link-arg=/Brepro'
+cargo clean; cargo build --locked --release
+$h1 = (Get-FileHash 'target\release\ufc-node.exe' -Algorithm SHA256).Hash
+cargo clean; cargo build --locked --release
+$h2 = (Get-FileHash 'target\release\ufc-node.exe' -Algorithm SHA256).Hash
+if ($h1 -ne $h2) { throw "builds differ: $h1 vs $h2" }
+$h1
+```
+
+В CI эта проверка автоматизирована job `repro-check`.
+
+## Проверка подписи и provenance
+
+Скачать артефакты прошедшего run'а (`RUN_ID` — из URL run'а):
+
+```bash
+gh run download RUN_ID --repo Reider85/UltraFasterCoin --name ufc-node-build -D dist
+gh run download RUN_ID --repo Reider85/UltraFasterCoin --name ufc-node-signature -D dist
+gh run download RUN_ID --repo Reider85/UltraFasterCoin --name ufc-node.intoto.jsonl -D dist
+cd dist
+sha256sum -c SHA256SUMS.txt
+cosign verify-blob \
+  --bundle ufc-node-x86_64-unknown-linux-gnu.sigstore.json \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/Reider85/UltraFasterCoin/\.github/workflows/release\.yml@refs/tags/v.+$' \
+  ufc-node-x86_64-unknown-linux-gnu
+slsa-verifier verify-artifact \
+  ufc-node-x86_64-unknown-linux-gnu \
+  --provenance-path ufc-node.intoto.jsonl \
+  --source-uri github.com/Reider85/UltraFasterCoin \
+  --source-tag v0.1.0-p0-08-dryrun
+```
+
+`cosign` — v3.1.5 (устанавливается через `sigstore/cosign-installer@v4.1.4`);
+в v3 подпись blob'а хранится в Sigstore bundle (`.sigstore.json`), а не в паре
+`.sig`/`.pem`. `slsa-verifier` — v2.7.0 (устанавливается через
+`slsa-framework/slsa-verifier/actions/installer@v2.7.0`). Те же команды
+выполняет job `verify` в CI — это и есть проверка dry-run.
+
+## Результат dry-run (P0-08)
+
+Заполняется по факту реального прогона на тестовом теге
+`v0.1.0-p0-08-dryrun`; до завершения прогона статус — `НЕ ПРОВЕРЕНО`.
+
+| Проверка | Статус | Доказательство |
+|----------|--------|----------------|
+| Release workflow на тесте-теге | НЕ ПРОВЕРЕНО | — |
+| Две сборки байт-идентичны | НЕ ПРОВЕРЕНО | — |
+| `cosign verify-blob` | НЕ ПРОВЕРЕНО | — |
+| `slsa-verifier verify-artifact` | НЕ ПРОВЕРЕНО | — |
+| SHA256 артефакта | НЕ ПРОВЕРЕНО | — |

@@ -1,0 +1,182 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  SOURCE_DATE_EPOCH: "1700000000" # TODO(ADR-0025): зафиксировать каноническую среду сборки
+
+jobs:
+  build:
+    name: build (linux x86_64)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      hashes: ${{ steps.subjects.outputs.hashes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build with locked dependencies
+        run: cargo build --locked --release
+
+      - name: Package artifact and checksums
+        id: package
+        run: |
+          set -euo pipefail
+          artifact="ufc-node-x86_64-unknown-linux-gnu"
+          cp "target/release/ufc-node" "$artifact"
+          sha256sum "$artifact" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Encode subjects for provenance
+        id: subjects
+        run: |
+          set -euo pipefail
+          echo "hashes=$(base64 -w0 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ufc-node-build
+          path: |
+            ufc-node-x86_64-unknown-linux-gnu
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+  repro-check:
+    name: reproducible build check (two clean builds)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build twice and compare SHA256
+        run: |
+          set -euo pipefail
+          cargo clean
+          cargo build --locked --release
+          sha256sum target/release/ufc-node | cut -d' ' -f1 > /tmp/ufc-hash-1
+          cargo clean
+          cargo build --locked --release
+          sha256sum target/release/ufc-node | cut -d' ' -f1 > /tmp/ufc-hash-2
+          cmp /tmp/ufc-hash-1 /tmp/ufc-hash-2
+          echo "Byte-identical: $(cat /tmp/ufc-hash-1)"
+
+  sign:
+    name: keyless cosign signature
+    needs: [build, repro-check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ufc-node-build
+          path: dist
+
+      - name: Sign artifact
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          cosign sign-blob --yes \
+            --bundle ufc-node-x86_64-unknown-linux-gnu.sigstore.json \
+            ufc-node-x86_64-unknown-linux-gnu
+
+      - name: Upload signature bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ufc-node-signature
+          path: dist/ufc-node-x86_64-unknown-linux-gnu.sigstore.json
+          if-no-files-found: error
+
+  provenance:
+    name: SLSA provenance (generic)
+    needs: [build, repro-check]
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    with:
+      base64-subjects: ${{ needs.build.outputs.hashes }}
+      provenance-name: ufc-node.intoto.jsonl
+      upload-assets: true
+
+  verify:
+    name: verify signature and provenance
+    needs: [build, sign, provenance]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Install slsa-verifier
+        uses: slsa-framework/slsa-verifier/actions/installer@v2.7.0
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify checksums, signature and provenance
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          cosign verify-blob \
+            --bundle ufc-node-x86_64-unknown-linux-gnu.sigstore.json \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity-regexp '^https://github\.com/Reider85/UltraFasterCoin/\.github/workflows/release\.yml@refs/tags/v.+$' \
+            ufc-node-x86_64-unknown-linux-gnu
+          slsa-verifier verify-artifact \
+            ufc-node-x86_64-unknown-linux-gnu \
+            --provenance-path ufc-node.intoto.jsonl \
+            --source-uri github.com/Reider85/UltraFasterCoin \
+            --source-tag "${GITHUB_REF_NAME}"
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            dist/ufc-node-x86_64-unknown-linux-gnu
+            dist/SHA256SUMS.txt
+            dist/ufc-node-x86_64-unknown-linux-gnu.sigstore.json
+            dist/ufc-node.intoto.jsonl

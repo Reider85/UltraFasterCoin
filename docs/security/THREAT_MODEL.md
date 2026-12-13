@@ -46,7 +46,7 @@
 | 25 | MCP tool poisoning | Information Disclosure | `ufc-mcp` | determinism + подпись ответов node-identity | #23 | Не реализовано — Stage 5 (UFC-086) |
 | 26 | ACP spam/fraud | DoS/Spoofing | `ufc-net` (acp), `ufc-api`, `ufc-core` (escrow) | rate limit, nonce-window, escrow txid/seq verification, ban | #25, #26 | Не реализовано — Stage 5/8 (UFC-087, UFC-088, UFC-143) |
 | 27 | Sponsor paymaster DoS | DoS | `ufc-api` (`agent_sponsorTx`), `ufc-core` (economics), `ufc-channels` | per-agent quota, channel-backed sponsor | — (связан #9) | Не реализовано — Stage 5/6 (UFC-083, UFC-106, UFC-144) |
-| 28 | Compromised build | Tampering | CI/CD (release workflow), `docs/ops/REPRODUCIBLE.md` | reproducible builds, cosign, SLSA | #14 | **Запланировано на Stage 0, не реализовано** (P0-08, UFC-017 всё ещё `TODO`); после P0-08 — реализовано |
+| 28 | Compromised build | Tampering | CI/CD (release workflow), `docs/ops/REPRODUCIBLE.md` | reproducible builds, cosign, SLSA | #14 | **Реализовано — Stage 0** (P0-08, UFC-017): `.github/workflows/release.yml` (repro-check, keyless cosign, SLSA generic provenance, verify), `docs/ops/REPRODUCIBLE.md` |
 
 Строки `—` в колонке «Инвариант» означают отсутствие прямого пронумерованного
 инварианта в ARCHITECT §5; указан лишь близкий по смыслу инвариант (связан).
@@ -57,7 +57,7 @@
 |--------|-------------|----------------|
 | 17 | Лимиты размера сообщений и length-prefixed framing с проверкой длины **до аллокации**; golden-векторы; fuzz-таргет | `crates/ufc-net/src/limits.rs`, `crates/ufc-net/src/framing.rs`, `crates/ufc-net/tests/golden/`, `fuzz/` (UFC-013, UFC-018) |
 | 23 (часть) | Keystore AES-256-GCM + PBKDF2 ≥210k; compile-time split `OperatorKeystore` / `AgentKeystore`; секреты только в keystore | `crates/ufc-wallet/src/keystore.rs`, compile-fail doctest (UFC-009; инв. #15/#24) |
-| 28 | **Не сделано.** Workflow reproducible builds, cosign и SLSA появятся в P0-08 (UFC-017) | `analytics/BACKLOG.md`: UFC-017 = `TODO` |
+| 28 | **Реализовано — Stage 0** (P0-08, UFC-017): две сборки с равным SHA256, keyless cosign, SLSA provenance и verify-job в CI | `.github/workflows/release.yml`, `docs/ops/REPRODUCIBLE.md`; `analytics/BACKLOG.md`: UFC-017 = DONE (P0-08) |
 
 ## Ревью
 
