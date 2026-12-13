@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- UI-фундамент (Stage 0, P0-11): крейт `ufc-ui` с единым источником
+  дизайн-токенов `design/tokens.toml` → `src/tokens.rs` (egui/Rust) +
+  `web/tokens.css` (CSS custom properties, тёмная/светлая темы), codegen через
+  `build.rs`, тесты паритета и golden-список имён токенов (UFC-174). i18n и
+  WCAG AA gate (P0-12), egui launcher (P0-13) и web-SPA (P0-14) — запланированы.
+
 ## [0.1.0] — foundation — 2026-12-13
 
 ### Added

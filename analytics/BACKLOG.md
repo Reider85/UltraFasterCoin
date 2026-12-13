@@ -38,11 +38,16 @@ Strangecoin»).
 | Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
-| **Всего** | UFC-001..173 | **173** | **18** |
+| UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 1 |
+| **Всего** | UFC-001..177 | **177** | **19** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
 учтены (статус меняет ревьюер коммитом, правило commit-linked).
+
+UI-фундамент вынесен из Stage 5 в Stage 0 (см. `analytics/prompt-stage0.md` §2):
+UFC-174 — `DONE (P0-11)`; UFC-175..177 — `TODO` (промпты P0-12..P0-14).
+UFC-095..098 остаются `TODO` (Stage 5).
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -239,6 +244,10 @@ negotiate→task→settle (replay отклонён, Timeout sweep); SDK cookbook
 devnet multi-agent e2e (3 агента, ACP task chain); UI WCAG AA + i18n parity;
 changelog `0.6.0`.
 
+Примечание (P0-11): фундамент UI заложен в Stage 0 (см.
+`analytics/prompt-stage0.md`, P0-11..P0-14); UFC-095..098 остаются `TODO`
+(Stage 5) — их DoD шире и зависит от Stage 3–5.
+
 ---
 
 ## Stage 6 — Экономика и validator-слой
@@ -368,6 +377,17 @@ changelog `1.0.0`.
 | UFC-171 | Мониторинг/алертинг testnet-валидаторов (stale rounds, timeouts, slashing) | ops | UFC-072 | Ops track | TODO |
 | UFC-172 | Release automation: changelog-driven versioning, cosign, SLSA | ops | UFC-017 | Инв. 14 | TODO |
 | UFC-173 | Периодический аудит чек-листа ARCHITECT §13: инварианты 1–30 enforce на каждом DoD | security | UFC-160 | ARCHITECT §13 | TODO |
+
+---
+
+## UI-фундамент (Stage 0, вынесен из Stage 5 — см. `analytics/prompt-stage0.md` §2)
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-174 | UI design system: `design/tokens.toml` → egui `tokens.rs` + web `tokens.css`, codegen, паритет/golden-тесты | ui | UFC-078 | Инв. 28; ADR-0013; ARCHITECT §3.14 | DONE (P0-11) |
+| UFC-175 | UI i18n en/ru/zh из единого источника + WCAG AA CI-gate (contrast + axe skeleton) | ui | UFC-174 | Инв. 28; ADR-0013 | TODO |
+| UFC-176 | UI egui launcher skeleton (навигация, темы, honest-stub экраны) | ui | UFC-174, UFC-175 | ADR-0013 | TODO |
+| UFC-177 | UI web-SPA explorer skeleton (Vite + SolidJS + TS, honest-stub, axe) | ui | UFC-174, UFC-175 | ADR-0013 | TODO |
 
 ---
 

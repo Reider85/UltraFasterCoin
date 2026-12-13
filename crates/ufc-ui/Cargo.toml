@@ -1,0 +1,22 @@
+[package]
+name = "ufc-ui"
+description = "Дизайн-система UltraFasterCoin: единый источник токенов (tokens.toml → egui tokens.rs + web tokens.css), ARCHITECT §3.14 / ADR-0013"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[build-dependencies]
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
