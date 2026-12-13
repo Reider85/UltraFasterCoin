@@ -105,13 +105,23 @@ slsa-verifier verify-artifact \
 
 ## Результат dry-run (P0-08)
 
-Заполняется по факту реального прогона на тестовом теге
-`v0.1.0-p0-08-dryrun`; до завершения прогона статус — `НЕ ПРОВЕРЕНО`.
+Прогон выполнен 2026-12-13 на теге `v0.1.0-p0-08-dryrun` (коммит `77c1966`):
+[CI run 49091415024](https://github.com/Reider85/UltraFasterCoin/actions/runs/49091415024)
+— `success`, все jobs зелёные. Ассеты:
+[release v0.1.0-p0-08-dryrun](https://github.com/Reider85/UltraFasterCoin/releases/tag/v0.1.0-p0-08-dryrun)
+(бинарник, `SHA256SUMS.txt`, `.sigstore.json`, `ufc-node.intoto.jsonl`).
 
 | Проверка | Статус | Доказательство |
 |----------|--------|----------------|
-| Release workflow на тесте-теге | НЕ ПРОВЕРЕНО | — |
-| Две сборки байт-идентичны | НЕ ПРОВЕРЕНО | — |
-| `cosign verify-blob` | НЕ ПРОВЕРЕНО | — |
-| `slsa-verifier verify-artifact` | НЕ ПРОВЕРЕНО | — |
-| SHA256 артефакта | НЕ ПРОВЕРЕНО | — |
+| Release workflow на тесте-теге | OK | run 49091415024, conclusion `success` |
+| Две сборки байт-идентичны (Linux, CI) | OK | job `repro-check`: `Byte-identical: 5997970a52089193d6cbd69dc8ff56099b76a8d593840edc09afa5e7ec155135` |
+| Две сборки байт-идентичны (Windows, `/Brepro`) | OK | `A90B3BDA8FFAC964B40E35D477C3AAF3FC7308E58B81E121C58E11B71CDA2761` (без `/Brepro` хэши различаются) |
+| `sha256sum -c SHA256SUMS.txt` | OK | job `verify`: `ufc-node-x86_64-unknown-linux-gnu: OK` |
+| `cosign verify-blob` | OK | job `verify`: `Verified OK` (keyless, GitHub OIDC) |
+| `slsa-verifier verify-artifact` | OK | job `verify`: `PASSED: Verified SLSA provenance` |
+| SHA256 артефакта | OK | `5997970a52089193d6cbd69dc8ff56099b76a8d593840edc09afa5e7ec155135` |
+
+Известное не-блокирующее предупреждение раннеров: GitHub принудительно
+выполняет actions с Node.js 20 на Node.js 24 (`actions/checkout@v4`,
+`actions/upload-artifact@v4`, actions SLSA-генератора). На результат проверки
+не влияет; обновление action-пинов — отдельная задача.
