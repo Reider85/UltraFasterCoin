@@ -1,6 +1,6 @@
 # AGENTS.md — UltraFasterCoin
 
-Перед задачей прочитать целиком `analytics/ARCHITECT.md`, `ROADMAP.md`, `BACKLOG.md` и `analytics/prompt-stage0.md` §4 (P0-00). `README.md` пока однострочный (P0-09 не сделан) — не источник фактов.
+Перед задачей прочитать целиком `analytics/ARCHITECT.md`, `ROADMAP.md`, `BACKLOG.md` и `analytics/prompt-stage0.md` §4 (P0-00). `README.md` закрыт P0-09 (UFC-020), но источником фактов остаются ARCHITECT/ROADMAP/BACKLOG.
 
 Stage 0 исполняется промптами P0-01..P0-99: один промпт = один коммит; статус в `analytics/BACKLOG.md` меняется тем же коммитом (`DONE (P0-XX)`). Сообщения коммитов: `feat(core): ... (UFC-006, UFC-007)`.
 

@@ -27,7 +27,7 @@ Strangecoin»).
 
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
-| Stage 0 — Фундамент | UFC-001..020 | 20 | 17 |
+| Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
 | Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 0 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
@@ -38,7 +38,7 @@ Strangecoin»).
 | Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
-| **Всего** | UFC-001..173 | **173** | **17** |
+| **Всего** | UFC-001..173 | **173** | **18** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -75,7 +75,7 @@ Preconditions: пустой репозиторий (LICENSE Apache-2.0 в кор
 | UFC-017 | Reproducible builds: cosign + SLSA provenance в release CI | ops | UFC-005 | Инв. 14 | DONE (P0-08) |
 | UFC-018 | cargo-fuzz targets: serialize, framing | security | UFC-007 | ARCHITECT §3.17 | DONE (P0-06) |
 | UFC-019 | `analytics/BACKLOG.md` создан (этот документ), связан с ADR/spec | docs | UFC-001..003 | ROADMAP Этап 0 | DONE |
-| UFC-020 | README.md: позиционирование UFC (DAG + BFT + sharding + rollup + agent-native) | docs | — | ROADMAP Этап 0 | TODO |
+| UFC-020 | README.md: позиционирование UFC (DAG + BFT + sharding + rollup + agent-native) | docs | — | ROADMAP Этап 0 | DONE (P0-09) |
 
 DoD Stage 0: тесты green на 3 платформах; golden-векторы; wallet roundtrip
 (sign/verify/replay-reject); genesis hash сверяется; threat model + TLA+
