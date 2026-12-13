@@ -1,0 +1,55 @@
+# i18n/en.toml — эталонная локаль (язык по умолчанию) UFC-175.
+#
+# Плоские ключи `screen.section.element`: кавычки обязательны, чтобы точки не
+# создавали вложенные таблицы TOML. Набор ключей должен совпадать в en/ru/zh
+# (паритет проверяется build.rs и tests/i18n_parity.rs). `common.unavailable`
+# обязателен: UI показывает его вместо фиктивных данных (инвариант #29).
+
+"app.title" = "UltraFasterCoin"
+"app.stage0" = "Stage 0 — foundation in development"
+
+"nav.home" = "Home"
+"nav.wallet" = "Wallet"
+"nav.dashboard" = "Node Dashboard"
+"nav.agent" = "Agent Activity"
+"nav.settings" = "Settings"
+"nav.explorer" = "Explorer"
+
+"common.ok" = "OK"
+"common.cancel" = "Cancel"
+"common.retry" = "Retry"
+"common.unavailable" = "Unavailable"
+"common.loading" = "Loading…"
+"common.error" = "Error"
+
+"wallet.title" = "Wallet"
+"wallet.address" = "Address"
+"wallet.balance" = "Balance"
+"wallet.send" = "Send"
+"wallet.receive" = "Receive"
+"wallet.history" = "History"
+
+"dashboard.title" = "Node Dashboard"
+"dashboard.status" = "Status"
+"dashboard.rounds" = "DAG rounds"
+"dashboard.certificates" = "Certificates"
+"dashboard.committee" = "Committee"
+
+"settings.title" = "Settings"
+"settings.language" = "Language"
+"settings.theme" = "Theme"
+"settings.theme-light" = "Light"
+"settings.theme-dark" = "Dark"
+
+"agent.title" = "Agent Activity"
+"agent.activity" = "Tasks and settlements"
+
+"explorer.title" = "Explorer"
+"explorer.rounds" = "Rounds"
+"explorer.certificates" = "Certificates"
+"explorer.batches" = "Batches"
+"explorer.shards" = "Shards"
+"explorer.channels" = "Channels"
+"explorer.transaction" = "Transaction"
+"explorer.round-detail" = "Round detail"
+"explorer.transaction-detail" = "Transaction detail"

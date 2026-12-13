@@ -26,4 +26,33 @@ properties, две темы через `[data-theme]`). См. `analytics/ARCHITE
 3. Обновите golden-список `tests/golden/token_names.json` (добавьте новое имя).
 4. `cargo test -p ufc-ui` — тесты паритета и golden должны быть зелёными.
 
-Контраст пар текст/фон проверяется отдельным WCAG AA gate (P0-12).
+## i18n
+
+Источник строк — `i18n/en.toml`, `i18n/ru.toml`, `i18n/zh.toml` (плоские ключи
+вида `screen.section.element`). `build.rs` генерирует:
+
+- `src/i18n.rs` — `Locale`, типизированный enum `Key` и `lookup(locale, key)`;
+- `web/i18n/{en,ru,zh}.json` — строки для web-SPA.
+
+Язык по умолчанию — `en`. Паритет ключей и непустые переводы проверяются
+`tests/i18n_parity.rs`; пропущенный или лишний ключ ломает CI. Ключ
+`common.unavailable` обязателен: UI показывает его вместо фиктивных данных
+(инвариант #29).
+
+Как добавить строку: добавьте ключ во все три `i18n/*.toml`, запустите
+`cargo build -p ufc-ui` и `cargo test -p ufc-ui`. Эталон набора ключей —
+`en.toml`.
+
+## WCAG AA gate
+
+`tests/wcag_contrast.rs` читает `design/tokens.toml` и проверяет контраст
+семантических пар для тёмной и светлой тем: обычный текст ≥ 4.5:1, крупный
+текст/UI-компоненты ≥ 3:1. Запуск:
+
+```text
+cargo test -p ufc-ui --test wcag_contrast
+```
+
+Гейт входит в `cargo test --all` и CI. Пара `border` — декоративная граница:
+она не входит в обязательные пары (состояние фокуса передаёт `focus-ring`).
+axe-core job в CI пока skeleton — подключение после P0-13/P0-14.

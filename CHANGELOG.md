@@ -12,8 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - UI-фундамент (Stage 0, P0-11): крейт `ufc-ui` с единым источником
   дизайн-токенов `design/tokens.toml` → `src/tokens.rs` (egui/Rust) +
   `web/tokens.css` (CSS custom properties, тёмная/светлая темы), codegen через
-  `build.rs`, тесты паритета и golden-список имён токенов (UFC-174). i18n и
-  WCAG AA gate (P0-12), egui launcher (P0-13) и web-SPA (P0-14) — запланированы.
+  `build.rs`, тесты паритета и golden-список имён токенов (UFC-174).
+- UI-фундамент (Stage 0, P0-12): i18n en/ru/zh из одного источника
+  (`i18n/*.toml` → `src/i18n.rs` + `web/i18n/*.json`), паритет ключей —
+  `tests/i18n_parity.rs`; WCAG AA contrast gate — `tests/wcag_contrast.rs`;
+  axe-core job в CI — честный skeleton до P0-13/P0-14 (UFC-175). egui launcher
+  (P0-13) и web-SPA (P0-14) — запланированы.
 
 ## [0.1.0] — foundation — 2026-12-13
 

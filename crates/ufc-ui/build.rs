@@ -1,15 +1,42 @@
-//! Codegen дизайн-токенов UFC: `design/tokens.toml` → `src/tokens.rs` + `web/tokens.css`.
+//! Codegen дизайна UFC: `design/tokens.toml` → `src/tokens.rs` + `web/tokens.css`
+//! и `i18n/{en,ru,zh}.toml` → `src/i18n.rs` + `web/i18n/{locale}.json`.
 //!
-//! Запускается Cargo перед компиляцией крейта. Оба артефакта закоммичены и имеют
+//! Запускается Cargo перед компиляцией крейта. Все артефакты закоммичены и имеют
 //! шапку `@generated`; запись выполняется только при изменении контента, чтобы не
 //! провоцировать бесконечную пересборку.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
+
+/// Поддерживаемая локаль: код, вариант Rust-enum и описание для rustdoc.
+struct LocaleSpec {
+    code: &'static str,
+    variant: &'static str,
+    doc: &'static str,
+}
+
+/// Локали i18n UFC. `en` — эталон и язык по умолчанию.
+const LOCALES: &[LocaleSpec] = &[
+    LocaleSpec {
+        code: "en",
+        variant: "En",
+        doc: "Английский (по умолчанию).",
+    },
+    LocaleSpec {
+        code: "ru",
+        variant: "Ru",
+        doc: "Русский.",
+    },
+    LocaleSpec {
+        code: "zh",
+        variant: "Zh",
+        doc: "Китайский.",
+    },
+];
 
 /// Cargo build-script директивы пишутся в stdout — это протокол Cargo, а не
 /// логирование (поэтому узкий `allow`, а не глобальное отключение линта).
@@ -33,7 +60,219 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     write_if_changed(&manifest_dir.join("src/tokens.rs"), &rust)?;
     write_if_changed(&manifest_dir.join("web/tokens.css"), &css)?;
+
+    for spec in LOCALES {
+        emit_cargo_directive(&format!("rerun-if-changed=i18n/{}.toml", spec.code));
+    }
+    let locales = load_locales(manifest_dir)?;
+    let i18n_rust = render_i18n(&locales)?;
+    write_if_changed(&manifest_dir.join("src/i18n.rs"), &i18n_rust)?;
+
+    for spec in LOCALES {
+        let table = locales
+            .get(spec.code)
+            .ok_or_else(|| format!("нет локали `{}`", spec.code))?;
+        let mut json = serde_json::to_string_pretty(table)?;
+        json.push('\n');
+        write_if_changed(
+            &manifest_dir.join(format!("web/i18n/{}.json", spec.code)),
+            &json,
+        )?;
+    }
+
     Ok(())
+}
+
+/// Читает все локали, проверяет непустые переводы и паритет ключей с `en`.
+fn load_locales(
+    manifest_dir: &Path,
+) -> Result<BTreeMap<String, BTreeMap<String, String>>, Box<dyn Error>> {
+    let mut locales = BTreeMap::new();
+    for spec in LOCALES {
+        let path = manifest_dir.join(format!("i18n/{}.toml", spec.code));
+        let raw = fs::read_to_string(&path)?;
+        let table: BTreeMap<String, String> = toml::from_str(&raw)?;
+        if table.is_empty() {
+            return Err(format!("i18n/{}.toml пуст", spec.code).into());
+        }
+        for (key, value) in &table {
+            if value.trim().is_empty() {
+                return Err(format!("i18n/{}.toml: пустой перевод для `{key}`", spec.code).into());
+            }
+        }
+        locales.insert(spec.code.to_string(), table);
+    }
+
+    let canonical = locales
+        .get("en")
+        .ok_or("i18n/en.toml обязателен как эталон")?;
+    for spec in LOCALES {
+        if spec.code == "en" {
+            continue;
+        }
+        let table = locales
+            .get(spec.code)
+            .ok_or_else(|| format!("нет локали `{}`", spec.code))?;
+        let missing: Vec<&String> = canonical
+            .keys()
+            .filter(|key| !table.contains_key(*key))
+            .collect();
+        let extra: Vec<&String> = table
+            .keys()
+            .filter(|key| !canonical.contains_key(*key))
+            .collect();
+        if !missing.is_empty() || !extra.is_empty() {
+            return Err(format!(
+                "i18n/{}: паритет ключей с en нарушен; missing={missing:?}, extra={extra:?}",
+                spec.code
+            )
+            .into());
+        }
+    }
+
+    Ok(locales)
+}
+
+/// Генерирует `src/i18n.rs`: `Locale`, типизированный `Key` и `lookup`.
+fn render_i18n(
+    locales: &BTreeMap<String, BTreeMap<String, String>>,
+) -> Result<String, Box<dyn Error>> {
+    let canonical = locales.get("en").ok_or("i18n/en.toml обязателен")?;
+    let keys: Vec<&String> = canonical.keys().collect();
+
+    let mut variants = Vec::new();
+    let mut seen = BTreeSet::new();
+    for key in &keys {
+        let variant = pascal_case(key)?;
+        if !seen.insert(variant.clone()) {
+            return Err(format!("коллизия имени enum-ключа для `{key}`: `{variant}`").into());
+        }
+        variants.push(((*key).clone(), variant));
+    }
+
+    let mut out = String::new();
+    out.push_str("// @generated from i18n/<locale>.toml by build.rs; do not edit by hand.\n");
+    out.push_str(
+        "//! Сгенерированные ключи i18n UFC (en/ru/zh). Источник — `i18n/<locale>.toml`.\n\n",
+    );
+
+    out.push_str(
+        "/// Язык интерфейса.\n#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]\npub enum Locale {\n",
+    );
+    for spec in LOCALES {
+        if spec.code == "en" {
+            out.push_str(&format!(
+                "    /// {}\n    #[default]\n    {},\n",
+                spec.doc, spec.variant
+            ));
+        } else {
+            out.push_str(&format!("    /// {}\n    {},\n", spec.doc, spec.variant));
+        }
+    }
+    out.push_str("}\n\n");
+
+    let locale_variants = LOCALES
+        .iter()
+        .map(|spec| format!("Locale::{}", spec.variant))
+        .collect::<Vec<_>>()
+        .join(", ");
+    out.push_str(&format!(
+        "impl Locale {{\n    /// Все поддерживаемые локали.\n    pub const ALL: &[Locale] = &[{locale_variants}];\n\n    /// Код локали (`en`/`ru`/`zh`).\n    pub const fn code(self) -> &'static str {{\n        match self {{\n"
+    ));
+    for spec in LOCALES {
+        out.push_str(&format!(
+            "            Locale::{} => \"{}\",\n",
+            spec.variant, spec.code
+        ));
+    }
+    out.push_str("        }\n    }\n}\n\n");
+
+    out.push_str(
+        "/// Типизированный ключ перевода (`screen.section.element`).\n#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub enum Key {\n",
+    );
+    for (key, variant) in &variants {
+        out.push_str(&format!("    /// `{key}`.\n    {variant},\n"));
+    }
+    out.push_str("}\n\n");
+
+    out.push_str(
+        "impl Key {\n    /// Все ключи в лексикографическом порядке.\n    pub const ALL: &[Key] = &[\n",
+    );
+    for (_, variant) in &variants {
+        out.push_str(&format!("        Key::{variant},\n"));
+    }
+    out.push_str(
+        "    ];\n\n    /// Канонический путь ключа.\n    pub const fn path(self) -> &'static str {\n        match self {\n",
+    );
+    for (key, variant) in &variants {
+        out.push_str(&format!("            Key::{variant} => \"{key}\",\n"));
+    }
+    out.push_str("        }\n    }\n}\n\n");
+
+    for spec in LOCALES {
+        let table = locales
+            .get(spec.code)
+            .ok_or_else(|| format!("нет локали `{}`", spec.code))?;
+        out.push_str(&format!(
+            "const {}: &[(&str, &str)] = &[\n",
+            spec.variant.to_uppercase()
+        ));
+        for key in &keys {
+            let value = table
+                .get(key.as_str())
+                .ok_or_else(|| format!("i18n/{}: нет ключа `{key}`", spec.code))?;
+            out.push_str(&format!("    (\"{key}\", \"{}\"),\n", escape_rust(value)));
+        }
+        out.push_str("];\n\n");
+    }
+
+    out.push_str(
+        "fn table(locale: Locale) -> &'static [(&'static str, &'static str)] {\n    match locale {\n",
+    );
+    for spec in LOCALES {
+        out.push_str(&format!(
+            "        Locale::{} => {},\n",
+            spec.variant,
+            spec.variant.to_uppercase()
+        ));
+    }
+    out.push_str("    }\n}\n\n");
+
+    out.push_str(
+        "/// Возвращает перевод ключа для локали (по умолчанию `en`).\npub fn lookup(locale: Locale, key: Key) -> &'static str {\n    let path = key.path();\n    table(locale)\n        .iter()\n        .find(|(candidate, _)| *candidate == path)\n        .map(|(_, value)| *value)\n        .unwrap_or(path)\n}\n",
+    );
+
+    Ok(out)
+}
+
+/// Преобразует `screen.section.element` в `ScreenSectionElement`.
+fn pascal_case(path: &str) -> Result<String, Box<dyn Error>> {
+    let mut out = String::new();
+    for segment in path.split(['.', '-', '_']) {
+        if segment.is_empty() {
+            return Err(format!("некорректный ключ i18n `{path}`").into());
+        }
+        let mut chars = segment.chars();
+        let first = chars
+            .next()
+            .ok_or_else(|| format!("некорректный ключ i18n `{path}`"))?;
+        out.extend(first.to_uppercase());
+        out.extend(chars.flat_map(|c| c.to_lowercase()));
+    }
+    if out.is_empty() || !out.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
+        return Err(format!("некорректный ключ i18n `{path}`").into());
+    }
+    Ok(out)
+}
+
+/// Экранирует строку для Rust-литерала в двойных кавычках.
+fn escape_rust(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t")
 }
 
 #[derive(Debug, Deserialize)]

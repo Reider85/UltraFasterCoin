@@ -35,6 +35,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
 
+      - name: UI gates (i18n parity + WCAG AA)
+        run: cargo test -p ufc-ui --test i18n_parity --test wcag_contrast
+
       - name: Test
         run: cargo test --all
 
@@ -58,3 +61,15 @@ jobs:
       - name: Build fuzz targets
         working-directory: fuzz
         run: cargo fuzz build
+
+  a11y:
+    name: a11y skeleton (axe-core)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # TODO(P0-13/P0-14): wire axe-core to the web-SPA (headless Chromium) and
+      # egui screenshots; fail the job on critical violations.
+      - name: Report skeleton status
+        run: echo "::notice title=axe-core gate::Skeleton only; wired after P0-13 (egui) / P0-14 (web-SPA)."

@@ -1,0 +1,50 @@
+# i18n/zh.toml — китайская локаль UFC-175. Набор ключей обязан совпадать с en.toml.
+
+"app.title" = "UltraFasterCoin"
+"app.stage0" = "阶段 0 — 基础开发中"
+
+"nav.home" = "首页"
+"nav.wallet" = "钱包"
+"nav.dashboard" = "节点面板"
+"nav.agent" = "代理活动"
+"nav.settings" = "设置"
+"nav.explorer" = "区块浏览器"
+
+"common.ok" = "确定"
+"common.cancel" = "取消"
+"common.retry" = "重试"
+"common.unavailable" = "不可用"
+"common.loading" = "加载中…"
+"common.error" = "错误"
+
+"wallet.title" = "钱包"
+"wallet.address" = "地址"
+"wallet.balance" = "余额"
+"wallet.send" = "发送"
+"wallet.receive" = "接收"
+"wallet.history" = "历史记录"
+
+"dashboard.title" = "节点面板"
+"dashboard.status" = "状态"
+"dashboard.rounds" = "DAG 轮次"
+"dashboard.certificates" = "证书"
+"dashboard.committee" = "委员会"
+
+"settings.title" = "设置"
+"settings.language" = "语言"
+"settings.theme" = "主题"
+"settings.theme-light" = "浅色"
+"settings.theme-dark" = "深色"
+
+"agent.title" = "代理活动"
+"agent.activity" = "任务与结算"
+
+"explorer.title" = "区块浏览器"
+"explorer.rounds" = "轮次"
+"explorer.certificates" = "证书"
+"explorer.batches" = "批次"
+"explorer.shards" = "分片"
+"explorer.channels" = "通道"
+"explorer.transaction" = "交易"
+"explorer.round-detail" = "轮次详情"
+"explorer.transaction-detail" = "交易详情"
