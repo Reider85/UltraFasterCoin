@@ -48,6 +48,8 @@ pub enum Key {
     CommonOk,
     /// `common.retry`.
     CommonRetry,
+    /// `common.stage-note`.
+    CommonStageNote,
     /// `common.unavailable`.
     CommonUnavailable,
     /// `dashboard.certificates`.
@@ -126,6 +128,7 @@ impl Key {
         Key::CommonLoading,
         Key::CommonOk,
         Key::CommonRetry,
+        Key::CommonStageNote,
         Key::CommonUnavailable,
         Key::DashboardCertificates,
         Key::DashboardCommittee,
@@ -172,6 +175,7 @@ impl Key {
             Key::CommonLoading => "common.loading",
             Key::CommonOk => "common.ok",
             Key::CommonRetry => "common.retry",
+            Key::CommonStageNote => "common.stage-note",
             Key::CommonUnavailable => "common.unavailable",
             Key::DashboardCertificates => "dashboard.certificates",
             Key::DashboardCommittee => "dashboard.committee",
@@ -218,6 +222,7 @@ const EN: &[(&str, &str)] = &[
     ("common.loading", "Loading…"),
     ("common.ok", "OK"),
     ("common.retry", "Retry"),
+    ("common.stage-note", "Appears in a later stage"),
     ("common.unavailable", "Unavailable"),
     ("dashboard.certificates", "Certificates"),
     ("dashboard.committee", "Committee"),
@@ -262,6 +267,7 @@ const RU: &[(&str, &str)] = &[
     ("common.loading", "Загрузка…"),
     ("common.ok", "ОК"),
     ("common.retry", "Повторить"),
+    ("common.stage-note", "Появится в следующей стадии"),
     ("common.unavailable", "Недоступно"),
     ("dashboard.certificates", "Сертификаты"),
     ("dashboard.committee", "Комитет"),
@@ -306,6 +312,7 @@ const ZH: &[(&str, &str)] = &[
     ("common.loading", "加载中…"),
     ("common.ok", "确定"),
     ("common.retry", "重试"),
+    ("common.stage-note", "将在后续阶段推出"),
     ("common.unavailable", "不可用"),
     ("dashboard.certificates", "证书"),
     ("dashboard.committee", "委员会"),

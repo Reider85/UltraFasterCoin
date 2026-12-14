@@ -22,8 +22,12 @@ bech32 = "0.11"
 bip32 = "0.5"
 blake3 = "1"
 blst = "0.3"
+dream-soft-render = { version = "2.0", features = ["egui"] }
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+egui = { version = "0.37", features = ["default_fonts"] }
 hex = "0.4"
 pbkdf2 = { version = "0.12", features = ["hmac"] }
+png = "0.18"
 rand = "0.8"
 proptest = "1"
 serde = { version = "1", features = ["derive"] }

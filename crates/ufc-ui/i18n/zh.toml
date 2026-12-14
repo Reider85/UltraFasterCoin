@@ -14,6 +14,7 @@
 "common.cancel" = "取消"
 "common.retry" = "重试"
 "common.unavailable" = "不可用"
+"common.stage-note" = "将在后续阶段推出"
 "common.loading" = "加载中…"
 "common.error" = "错误"
 

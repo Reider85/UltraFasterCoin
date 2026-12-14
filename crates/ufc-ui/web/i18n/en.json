@@ -8,6 +8,7 @@
   "common.loading": "Loading…",
   "common.ok": "OK",
   "common.retry": "Retry",
+  "common.stage-note": "Appears in a later stage",
   "common.unavailable": "Unavailable",
   "dashboard.certificates": "Certificates",
   "dashboard.committee": "Committee",

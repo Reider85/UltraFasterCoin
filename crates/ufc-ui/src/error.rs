@@ -13,4 +13,12 @@ pub enum Error {
         /// Ссылка на задачу в BACKLOG.
         issue: &'static str,
     },
+    /// Ошибка чтения или записи несекретного конфига лаунчера.
+    #[error("config error for {path}: {detail}")]
+    Config {
+        /// Путь конфиг-файла.
+        path: String,
+        /// Причина ошибки.
+        detail: String,
+    },
 }

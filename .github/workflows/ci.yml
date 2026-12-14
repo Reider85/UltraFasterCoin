@@ -69,7 +69,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # TODO(P0-13/P0-14): wire axe-core to the web-SPA (headless Chromium) and
-      # egui screenshots; fail the job on critical violations.
+      # TODO(P0-14): wire axe-core to the web-SPA (headless Chromium); fail the
+      # job on critical violations. egui screens have headless PNG snapshots
+      # since P0-13 (tests/launcher_screenshots.rs), but no axe audit yet.
       - name: Report skeleton status
-        run: echo "::notice title=axe-core gate::Skeleton only; wired after P0-13 (egui) / P0-14 (web-SPA)."
+        run: echo "::notice title=axe-core gate::Skeleton only; web-SPA wiring after P0-14."

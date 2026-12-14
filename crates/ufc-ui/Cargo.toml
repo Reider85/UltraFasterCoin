@@ -6,8 +6,16 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[[bin]]
+name = "ufc-launcher"
+path = "src/bin/ufc-launcher.rs"
+
 [dependencies]
+eframe.workspace = true
+egui.workspace = true
+serde.workspace = true
 thiserror.workspace = true
+toml.workspace = true
 
 [build-dependencies]
 serde.workspace = true
@@ -15,6 +23,8 @@ serde_json.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+dream-soft-render.workspace = true
+png.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

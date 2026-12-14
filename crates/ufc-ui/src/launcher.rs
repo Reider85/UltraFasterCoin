@@ -1,0 +1,538 @@
+//! Скелет desktop-лаунчера UltraFasterCoin на egui (P0-13, ADR-0013).
+//!
+//! Навигация: Home, Wallet, Node Dashboard, Agent Activity, Settings. Все стили
+//! берутся из [`crate::tokens`], все строки — из [`crate::i18n`]. Экраны, для
+//! которых данных ещё нет, показывают явный `common.unavailable` и
+//! `common.stage-note` (инвариант #29), а не фиктивные данные.
+//!
+//! Ограничения egui a11y зафиксированы в README: `accesskit` включён, но
+//! fallback на Tauri+Web остаётся решением через ADR-0013 amendment.
+
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+
+use egui::{
+    Color32, Context, CornerRadius, Event, FontId, Key as EguiKey, Stroke, TextStyle,
+    Theme as EguiTheme, Ui, Visuals,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::error::Error;
+use crate::i18n::{lookup, Key, Locale};
+use crate::tokens;
+
+/// Тема интерфейса; коды совпадают со значениями в `design/tokens.toml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Theme {
+    /// Тёмная тема (основная, консоль валидатора).
+    Dark,
+    /// Светлая тема (вторичная).
+    Light,
+}
+
+impl Theme {
+    /// Все поддерживаемые темы.
+    pub const ALL: &[Theme] = &[Theme::Dark, Theme::Light];
+
+    /// Стабильный код темы для конфиг-файла.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Theme::Dark => "dark",
+            Theme::Light => "light",
+        }
+    }
+
+    /// Разбирает код темы; неизвестное значение остаётся нераспознанным.
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "dark" => Some(Theme::Dark),
+            "light" => Some(Theme::Light),
+            _ => None,
+        }
+    }
+}
+
+/// Экран лаунчера.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    /// Главный экран.
+    Home,
+    /// Кошелёк (данных нет — honest stub).
+    Wallet,
+    /// Панель узла (данных нет — honest stub).
+    NodeDashboard,
+    /// Активность агента (данных нет — honest stub).
+    AgentActivity,
+    /// Настройки локали и темы.
+    Settings,
+}
+
+impl Screen {
+    /// Все экраны в порядке навигации.
+    pub const ALL: &[Screen] = &[
+        Screen::Home,
+        Screen::Wallet,
+        Screen::NodeDashboard,
+        Screen::AgentActivity,
+        Screen::Settings,
+    ];
+
+    /// Позиция экрана в навигации.
+    pub fn index(self) -> usize {
+        match self {
+            Screen::Home => 0,
+            Screen::Wallet => 1,
+            Screen::NodeDashboard => 2,
+            Screen::AgentActivity => 3,
+            Screen::Settings => 4,
+        }
+    }
+
+    /// Ключ i18n для пункта навигации.
+    pub fn nav_key(self) -> Key {
+        match self {
+            Screen::Home => Key::NavHome,
+            Screen::Wallet => Key::NavWallet,
+            Screen::NodeDashboard => Key::NavDashboard,
+            Screen::AgentActivity => Key::NavAgent,
+            Screen::Settings => Key::NavSettings,
+        }
+    }
+
+    /// Ключ i18n для заголовка экрана.
+    pub fn title_key(self) -> Key {
+        match self {
+            Screen::Home => Key::AppTitle,
+            Screen::Wallet => Key::WalletTitle,
+            Screen::NodeDashboard => Key::DashboardTitle,
+            Screen::AgentActivity => Key::AgentTitle,
+            Screen::Settings => Key::SettingsTitle,
+        }
+    }
+
+    /// Все ключи i18n, используемые экраном (для тестов покрытия).
+    pub fn content_keys(self) -> &'static [Key] {
+        match self {
+            Screen::Home => &[Key::CommonUnavailable, Key::CommonStageNote],
+            Screen::Wallet => &[
+                Key::WalletAddress,
+                Key::WalletBalance,
+                Key::WalletSend,
+                Key::WalletReceive,
+                Key::WalletHistory,
+                Key::CommonUnavailable,
+                Key::CommonStageNote,
+            ],
+            Screen::NodeDashboard => &[
+                Key::DashboardStatus,
+                Key::DashboardRounds,
+                Key::DashboardCertificates,
+                Key::DashboardCommittee,
+                Key::CommonUnavailable,
+                Key::CommonStageNote,
+            ],
+            Screen::AgentActivity => &[
+                Key::AgentActivity,
+                Key::CommonUnavailable,
+                Key::CommonStageNote,
+            ],
+            Screen::Settings => &[
+                Key::SettingsLanguage,
+                Key::SettingsTheme,
+                Key::SettingsThemeLight,
+                Key::SettingsThemeDark,
+            ],
+        }
+    }
+}
+
+/// Несекретные настройки лаунчера (язык и тема).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Код локали (`en`/`ru`/`zh`).
+    pub locale: String,
+    /// Код темы (`dark`/`light`).
+    pub theme: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            locale: "en".to_string(),
+            theme: Theme::Dark.code().to_string(),
+        }
+    }
+}
+
+impl Settings {
+    /// Путь конфиг-файла: `UFC_LAUNCHER_CONFIG`, иначе `~/.config/ufc/launcher.toml`,
+    /// иначе `./ufc-launcher.toml` (если домашний каталог недоступен).
+    pub fn config_path() -> PathBuf {
+        if let Ok(path) = env::var("UFC_LAUNCHER_CONFIG") {
+            if !path.trim().is_empty() {
+                return PathBuf::from(path);
+            }
+        }
+        match env::var_os("HOME").or_else(|| env::var_os("USERPROFILE")) {
+            Some(home) => PathBuf::from(home)
+                .join(".config")
+                .join("ufc")
+                .join("launcher.toml"),
+            None => PathBuf::from("ufc-launcher.toml"),
+        }
+    }
+
+    /// Загружает настройки; отсутствующий файл даёт значения по умолчанию, битый — typed error.
+    pub fn load() -> Result<Self, Error> {
+        let path = Self::config_path();
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self::default())
+            }
+            Err(error) => {
+                return Err(Error::Config {
+                    path: path.display().to_string(),
+                    detail: error.to_string(),
+                })
+            }
+        };
+        toml::from_str(&raw).map_err(|error| Error::Config {
+            path: path.display().to_string(),
+            detail: error.to_string(),
+        })
+    }
+
+    /// Загружает настройки или возвращает значения по умолчанию с флагом ошибки.
+    pub fn load_or_default() -> (Self, bool) {
+        match Self::load() {
+            Ok(settings) => (settings, false),
+            Err(_) => (Self::default(), true),
+        }
+    }
+
+    /// Действующая локаль (неизвестный код → `en`).
+    pub fn locale(&self) -> Locale {
+        Locale::ALL
+            .iter()
+            .copied()
+            .find(|locale| locale.code() == self.locale)
+            .unwrap_or_default()
+    }
+
+    /// Действующая тема (неизвестный код → тёмная).
+    pub fn theme(&self) -> Theme {
+        Theme::from_code(&self.theme).unwrap_or(Theme::Dark)
+    }
+
+    /// Сохраняет настройки в конфиг-файл (только несекретные поля).
+    pub fn save(&self) -> Result<(), Error> {
+        let path = Self::config_path();
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|error| Error::Config {
+                path: path.display().to_string(),
+                detail: error.to_string(),
+            })?;
+        }
+        let raw = toml::to_string_pretty(self).map_err(|error| Error::Config {
+            path: path.display().to_string(),
+            detail: error.to_string(),
+        })?;
+        fs::write(&path, raw).map_err(|error| Error::Config {
+            path: path.display().to_string(),
+            detail: error.to_string(),
+        })
+    }
+}
+
+/// Состояние лаунчера: текущий экран, фокус навигации, локаль и тема.
+#[derive(Debug)]
+pub struct LauncherApp {
+    /// Текущие настройки (из конфиг-файла).
+    pub settings: Settings,
+    /// Текущий экран.
+    pub screen: Screen,
+    /// Индекс элемента навигации под фокусом.
+    pub focus: usize,
+    /// Ошибка чтения/записи конфига — показывается через `common.error`.
+    pub config_error: bool,
+}
+
+impl LauncherApp {
+    /// Создаёт приложение с заданными настройками.
+    pub fn new(settings: Settings) -> Self {
+        let screen = Screen::Home;
+        let focus = screen.index();
+        Self {
+            settings,
+            screen,
+            focus,
+            config_error: false,
+        }
+    }
+
+    /// Действующая локаль интерфейса.
+    pub fn locale(&self) -> Locale {
+        self.settings.locale()
+    }
+
+    /// Действующая тема интерфейса.
+    pub fn theme(&self) -> Theme {
+        self.settings.theme()
+    }
+
+    /// Переключает экран и синхронизирует фокус навигации.
+    pub fn set_screen(&mut self, screen: Screen) {
+        self.screen = screen;
+        self.focus = screen.index();
+    }
+
+    fn set_locale(&mut self, locale: Locale) {
+        self.settings.locale = locale.code().to_string();
+        self.persist();
+    }
+
+    fn set_theme(&mut self, theme: Theme) {
+        self.settings.theme = theme.code().to_string();
+        self.persist();
+    }
+
+    fn persist(&mut self) {
+        self.config_error = self.settings.save().is_err();
+    }
+
+    /// Применяет токены темы к `egui::Visuals`.
+    pub fn apply_visuals(&self, ctx: &Context) {
+        let colors = match self.theme() {
+            Theme::Dark => tokens::DARK,
+            Theme::Light => tokens::LIGHT,
+        };
+        let mut visuals = match self.theme() {
+            Theme::Dark => Visuals::dark(),
+            Theme::Light => Visuals::light(),
+        };
+        visuals.override_text_color = Some(token_color(colors.text_primary));
+        visuals.weak_text_color = Some(token_color(colors.text_secondary));
+        visuals.hyperlink_color = token_color(colors.accent);
+        visuals.warn_fg_color = token_color(colors.warn);
+        visuals.error_fg_color = token_color(colors.error);
+        visuals.panel_fill = token_color(colors.bg);
+        visuals.window_fill = token_color(colors.surface);
+        visuals.faint_bg_color = token_color(colors.surface);
+        visuals.extreme_bg_color = token_color(colors.bg);
+        visuals.selection.bg_fill = token_color(colors.primary);
+
+        let radius = CornerRadius::same(u8::try_from(tokens::radius::MD).unwrap_or(u8::MAX));
+        let border = Stroke::new(1.0, token_color(colors.border));
+        let focus = Stroke::new(2.0, token_color(colors.focus_ring));
+        for widget in [
+            &mut visuals.widgets.noninteractive,
+            &mut visuals.widgets.inactive,
+            &mut visuals.widgets.hovered,
+            &mut visuals.widgets.active,
+            &mut visuals.widgets.open,
+        ] {
+            widget.bg_fill = token_color(colors.surface);
+            widget.weak_bg_fill = token_color(colors.surface);
+            widget.fg_stroke.color = token_color(colors.text_primary);
+            widget.bg_stroke = border;
+            widget.corner_radius = radius;
+            widget.expansion = 1.0;
+        }
+        visuals.widgets.hovered.bg_stroke = focus;
+        visuals.widgets.active.bg_stroke = focus;
+
+        let egui_theme = match self.theme() {
+            Theme::Dark => EguiTheme::Dark,
+            Theme::Light => EguiTheme::Light,
+        };
+        let mut style = (*ctx.style_of(egui_theme)).clone();
+        style.text_styles.insert(
+            TextStyle::Small,
+            FontId::proportional(tokens::typography::sizes::SM as f32),
+        );
+        style.text_styles.insert(
+            TextStyle::Body,
+            FontId::proportional(tokens::typography::sizes::MD as f32),
+        );
+        style.text_styles.insert(
+            TextStyle::Button,
+            FontId::proportional(tokens::typography::sizes::MD as f32),
+        );
+        style.text_styles.insert(
+            TextStyle::Heading,
+            FontId::proportional(tokens::typography::sizes::LG as f32),
+        );
+        style.text_styles.insert(
+            TextStyle::Monospace,
+            FontId::monospace(tokens::typography::sizes::SM as f32),
+        );
+        ctx.set_style_of(egui_theme, style);
+        ctx.set_visuals_of(egui_theme, visuals);
+    }
+
+    /// Отрисовывает интерфейс; используется и окном, и headless-рендером.
+    pub fn draw(&mut self, ui: &mut Ui) {
+        let (tab, enter) = Self::keyboard_input(ui);
+        if tab != 0 {
+            let count = Screen::ALL.len();
+            self.focus =
+                (i32::try_from(self.focus).unwrap_or(0) + tab).rem_euclid(count as i32) as usize;
+        }
+        if enter {
+            self.set_screen(Screen::ALL[self.focus]);
+        }
+
+        let locale = self.locale();
+        let colors = match self.theme() {
+            Theme::Dark => tokens::DARK,
+            Theme::Light => tokens::LIGHT,
+        };
+        ui.painter()
+            .rect_filled(ui.max_rect(), CornerRadius::ZERO, token_color(colors.bg));
+        ui.vertical(|ui| {
+            ui.heading(lookup(locale, Key::AppTitle));
+            ui.label(lookup(locale, Key::AppStage0));
+            ui.separator();
+            ui.horizontal(|ui| {
+                for (index, screen) in Screen::ALL.iter().copied().enumerate() {
+                    let response = ui.button(lookup(locale, screen.nav_key()));
+                    if index == self.focus {
+                        self.paint_focus(ui, &response);
+                    }
+                    if response.clicked() {
+                        self.set_screen(screen);
+                    }
+                }
+            });
+            ui.separator();
+            self.render_screen(ui);
+        });
+    }
+
+    /// Обрабатывает Tab/Shift+Tab/Enter. Возвращает сдвиг фокуса и флаг активации.
+    fn keyboard_input(ui: &mut Ui) -> (i32, bool) {
+        let mut tab = 0;
+        let mut enter = false;
+        ui.input_mut(|input| {
+            input.events.retain(|event| {
+                if let Event::Key {
+                    key,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                    ..
+                } = event
+                {
+                    match key {
+                        EguiKey::Tab => {
+                            tab = if modifiers.shift { -1 } else { 1 };
+                            return false;
+                        }
+                        EguiKey::Enter | EguiKey::Space => {
+                            enter = true;
+                            return false;
+                        }
+                        _ => {}
+                    }
+                }
+                true
+            });
+        });
+        (tab, enter)
+    }
+
+    fn paint_focus(&self, ui: &Ui, response: &egui::Response) {
+        let colors = match self.theme() {
+            Theme::Dark => tokens::DARK,
+            Theme::Light => tokens::LIGHT,
+        };
+        ui.painter().rect_stroke(
+            response.rect,
+            CornerRadius::same(u8::try_from(tokens::radius::SM).unwrap_or(u8::MAX)),
+            Stroke::new(2.0, token_color(colors.focus_ring)),
+            egui::StrokeKind::Outside,
+        );
+    }
+
+    fn render_screen(&mut self, ui: &mut Ui) {
+        match self.screen {
+            Screen::Settings => self.render_settings(ui),
+            screen => self.render_unavailable(ui, screen),
+        }
+        if self.config_error {
+            let colors = match self.theme() {
+                Theme::Dark => tokens::DARK,
+                Theme::Light => tokens::LIGHT,
+            };
+            ui.colored_label(
+                token_color(colors.error),
+                lookup(self.locale(), Key::CommonError),
+            );
+        }
+    }
+
+    fn render_unavailable(&self, ui: &mut Ui, screen: Screen) {
+        let locale = self.locale();
+        let colors = match self.theme() {
+            Theme::Dark => tokens::DARK,
+            Theme::Light => tokens::LIGHT,
+        };
+        ui.heading(lookup(locale, screen.title_key()));
+        let mut shown = std::collections::HashSet::new();
+        for key in screen.content_keys() {
+            if *key == Key::CommonUnavailable || *key == Key::CommonStageNote {
+                continue;
+            }
+            if shown.insert(*key) {
+                ui.label(lookup(locale, *key));
+            }
+        }
+        ui.colored_label(
+            token_color(colors.warn),
+            lookup(locale, Key::CommonUnavailable),
+        );
+        ui.label(lookup(locale, Key::CommonStageNote));
+    }
+
+    fn render_settings(&mut self, ui: &mut Ui) {
+        let locale = self.locale();
+        ui.heading(lookup(locale, Key::SettingsTitle));
+        ui.label(lookup(locale, Key::SettingsLanguage));
+        ui.horizontal(|ui| {
+            for available in Locale::ALL {
+                if ui.button(available.code()).clicked() {
+                    self.set_locale(*available);
+                }
+            }
+        });
+        ui.label(lookup(locale, Key::SettingsTheme));
+        ui.horizontal(|ui| {
+            for theme in Theme::ALL {
+                let key = match theme {
+                    Theme::Dark => Key::SettingsThemeDark,
+                    Theme::Light => Key::SettingsThemeLight,
+                };
+                if ui.button(lookup(locale, key)).clicked() {
+                    self.set_theme(*theme);
+                }
+            }
+        });
+    }
+}
+
+impl eframe::App for LauncherApp {
+    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.apply_visuals(ctx);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.draw(ui);
+    }
+}
+
+/// Преобразует hex-токен в `Color32`. Ошибка токена видна как debug-цвет.
+fn token_color(hex: &'static str) -> Color32 {
+    Color32::from_hex(hex).unwrap_or(Color32::DEBUG_COLOR)
+}

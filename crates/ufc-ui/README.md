@@ -55,4 +55,44 @@ cargo test -p ufc-ui --test wcag_contrast
 
 Гейт входит в `cargo test --all` и CI. Пара `border` — декоративная граница:
 она не входит в обязательные пары (состояние фокуса передаёт `focus-ring`).
-axe-core job в CI пока skeleton — подключение после P0-13/P0-14.
+axe-core job в CI пока skeleton — подключение после P0-14 (web-SPA).
+
+## egui launcher (P0-13)
+
+Бинар `ufc-launcher` — скелет desktop-лаунчера: навигация Home, Wallet,
+Node Dashboard, Agent Activity и Settings. Запуск:
+
+```text
+cargo run -p ufc-ui --bin ufc-launcher
+```
+
+Все стили (цвета, радиусы, размеры шрифта) берутся из сгенерированного
+`src/tokens.rs`; все строки — из `i18n::lookup`. Экраны без данных показывают
+`common.unavailable` и `common.stage-note`, никаких фиктивных данных нет
+(инвариант #29). Настройки языка (`en`/`ru`/`zh`) и темы (`dark`/`light`)
+сохраняются в несекретный TOML-файл: `UFC_LAUNCHER_CONFIG`, иначе
+`~/.config/ufc/launcher.toml`, иначе `./ufc-launcher.toml`. Битый конфиг даёт
+типизированную ошибку `Error::Config` и явный маркер `common.error`.
+
+Клавиатура: `Tab`/`Shift+Tab` циклически двигают видимый focus ring по пунктам
+навигации, `Enter`/`Space` открывают выбранный экран. Логика покрыта тестом
+симуляции событий `egui::Context::run_ui` (`tests/launcher_ui.rs`).
+
+### Скриншоты без GUI
+
+`tests/launcher_screenshots.rs` прогоняет тот же UI-код через CPU-растеризатор
+`dream-soft-render` (окно и GPU не нужны), проверяет детерминизм кадра и при
+заданной переменной окружения записывает PNG:
+
+```text
+UFC_SCREENSHOT_DIR=docs/ui/screenshots cargo test -p ufc-ui --test launcher_screenshots
+```
+
+Готовые снимки пяти экранов лежат в `docs/ui/screenshots/`.
+
+### Ограничения a11y
+
+`accesskit` включён в сборку `eframe`, но доступность egui ограничена между
+платформами. Интерактивный запуск на Linux и аудит скринридером остаются за
+человеком; roadmap-fallback — Tauri+Web через ADR-0013 amendment (как в
+Strangecoin). Контраст токенов уже проверен WCAG AA gate (P0-12).

@@ -16,8 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - UI-фундамент (Stage 0, P0-12): i18n en/ru/zh из одного источника
   (`i18n/*.toml` → `src/i18n.rs` + `web/i18n/*.json`), паритет ключей —
   `tests/i18n_parity.rs`; WCAG AA contrast gate — `tests/wcag_contrast.rs`;
-  axe-core job в CI — честный skeleton до P0-13/P0-14 (UFC-175). egui launcher
-  (P0-13) и web-SPA (P0-14) — запланированы.
+  axe-core job в CI — честный skeleton до P0-14 (UFC-175).
+- UI-фундамент (Stage 0, P0-13): скелет egui-лаунчера `ufc-launcher` —
+  навигация Home/Wallet/Node Dashboard/Agent Activity/Settings, темы из
+  `tokens`, локали из i18n, сохранение несекретного конфига, клавиатурная
+  навигация с видимым focus ring, honest-stub экраны и headless-скриншоты
+  через `dream-soft-render` (UFC-176). Web-SPA (P0-14) — запланирован.
 
 ## [0.1.0] — foundation — 2026-12-13
 
