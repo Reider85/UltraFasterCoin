@@ -55,7 +55,9 @@ cargo test -p ufc-ui --test wcag_contrast
 
 Гейт входит в `cargo test --all` и CI. Пара `border` — декоративная граница:
 она не входит в обязательные пары (состояние фокуса передаёт `focus-ring`).
-axe-core job в CI пока skeleton — подключение после P0-14 (web-SPA).
+Фактические значения контраста зафиксированы в `docs/wcag-contrast.md`.
+axe-core гейт web-SPA (`tools/explorer`) подключён в CI после P0-14: джоб
+`web` проверяет все роуты в двух темах и падает на критических нарушениях.
 
 ## egui launcher (P0-13)
 

@@ -62,15 +62,36 @@ jobs:
         working-directory: fuzz
         run: cargo fuzz build
 
-  a11y:
-    name: a11y skeleton (axe-core)
+  web:
+    name: web-SPA build, smoke and axe-core gate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # TODO(P0-14): wire axe-core to the web-SPA (headless Chromium); fail the
-      # job on critical violations. egui screens have headless PNG snapshots
-      # since P0-13 (tests/launcher_screenshots.rs), but no axe audit yet.
-      - name: Report skeleton status
-        run: echo "::notice title=axe-core gate::Skeleton only; web-SPA wiring after P0-14."
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/explorer/package-lock.json
+
+      - name: Install dependencies
+        working-directory: tools/explorer
+        run: npm ci
+
+      - name: Build web-SPA
+        working-directory: tools/explorer
+        run: npm run build
+
+      - name: Smoke tests
+        working-directory: tools/explorer
+        run: npm test
+
+      - name: Install headless Chromium
+        working-directory: tools/explorer
+        run: npx playwright install --with-deps chromium
+
+      - name: axe-core audit (all routes, both themes)
+        working-directory: tools/explorer
+        run: npm run axe

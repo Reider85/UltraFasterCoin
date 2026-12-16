@@ -15,13 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `build.rs`, тесты паритета и golden-список имён токенов (UFC-174).
 - UI-фундамент (Stage 0, P0-12): i18n en/ru/zh из одного источника
   (`i18n/*.toml` → `src/i18n.rs` + `web/i18n/*.json`), паритет ключей —
-  `tests/i18n_parity.rs`; WCAG AA contrast gate — `tests/wcag_contrast.rs`;
-  axe-core job в CI — честный skeleton до P0-14 (UFC-175).
+  `tests/i18n_parity.rs`; WCAG AA contrast gate — `tests/wcag_contrast.rs`,
+  фактические значения пар зафиксированы в `crates/ufc-ui/docs/wcag-contrast.md`
+  (UFC-175).
 - UI-фундамент (Stage 0, P0-13): скелет egui-лаунчера `ufc-launcher` —
   навигация Home/Wallet/Node Dashboard/Agent Activity/Settings, темы из
   `tokens`, локали из i18n, сохранение несекретного конфига, клавиатурная
   навигация с видимым focus ring, honest-stub экраны и headless-скриншоты
-  через `dream-soft-render` (UFC-176). Web-SPA (P0-14) — запланирован.
+  через `dream-soft-render` (UFC-176).
+- UI-фундамент (Stage 0, P0-14): скелет web-SPA explorer на Vite + SolidJS +
+  TS (`tools/explorer/`) — роуты `/`, `/round/:id`, `/certs`, `/batches`,
+  `/tx/:id`, стили только из сгенерированного `tokens.css`, локали из
+  сгенерированных JSON, типизированный `DataSource` с честным
+  `NotImplemented`, vitest-тесты и axe-core гейт в CI на всех роутах в двух
+  темах (UFC-177).
 
 ## [0.1.0] — foundation — 2026-12-13
 
@@ -51,7 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keystore → HD → канонические байты tx → sign/verify → replay →
   framing → genesis hash (P0-10).
 
-> **Запланировано, но не реализовано на момент 0.1.0:** UI-фундамент
-> (P0-11..P0-14 / UFC-174..177) — `tokens.toml` + codegen, i18n en/ru/zh
-> и WCAG AA CI-gate, скелеты egui launcher и web-SPA explorer. Промпты
-> P0-11..P0-14 ещё не исполнены; UFC-095..098 остаются в Stage 5.
+> **Не реализовано на момент 0.1.0:** UI-фундамент (P0-11..P0-14 /
+> UFC-174..177) — `tokens.toml` + codegen, i18n en/ru/zh и WCAG AA CI-gate,
+> скелеты egui launcher и web-SPA explorer. Промпты P0-11..P0-14 не были
+> исполнены на момент релиза и исполнены в разделе [Unreleased]; UFC-095..098
+> остаются в Stage 5.

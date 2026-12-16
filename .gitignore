@@ -2,6 +2,10 @@
 /fuzz/target/
 /fuzz/artifacts/
 /fuzz/corpus/
+/tools/explorer/node_modules/
+/tools/explorer/dist/
+/tools/explorer/playwright-report/
+/tools/explorer/test-results/
 /.idea/
 /.codebuddy/
 *.log

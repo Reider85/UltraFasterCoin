@@ -38,8 +38,8 @@ Strangecoin»).
 | Stage 8 — Rollup (zkVM) + Channels | UFC-129..147 | 19 | 0 |
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
-| UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 3 |
-| **Всего** | UFC-001..177 | **177** | **21** |
+| UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
+| **Всего** | UFC-001..177 | **177** | **22** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -47,7 +47,7 @@ UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.m
 
 UI-фундамент вынесен из Stage 5 в Stage 0 (см. `analytics/prompt-stage0.md` §2):
 UFC-174 — `DONE (P0-11)`; UFC-175 — `DONE (P0-12)`; UFC-176 — `DONE (P0-13)`;
-UFC-177 — `TODO` (промпт P0-14). UFC-095..098 остаются `TODO` (Stage 5).
+UFC-177 — `DONE (P0-14)`. UFC-095..098 остаются `TODO` (Stage 5).
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -385,13 +385,14 @@ changelog `1.0.0`.
 | ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
 |------|--------|-------|--------------|---------------------|--------|
 | UFC-174 | UI design system: `design/tokens.toml` → egui `tokens.rs` + web `tokens.css`, codegen, паритет/golden-тесты | ui | UFC-078 | Инв. 28; ADR-0013; ARCHITECT §3.14 | DONE (P0-11) |
-| UFC-175 | UI i18n en/ru/zh из единого источника + WCAG AA CI-gate (contrast + axe skeleton) | ui | UFC-174 | Инв. 28; ADR-0013 | DONE (P0-12) |
+| UFC-175 | UI i18n en/ru/zh из единого источника + WCAG AA CI-gate (contrast + axe; axe подключён P0-14) | ui | UFC-174 | Инв. 28; ADR-0013 | DONE (P0-12) |
 | UFC-176 | UI egui launcher skeleton (навигация, темы, honest-stub экраны) | ui | UFC-174, UFC-175 | ADR-0013 | DONE (P0-13) |
-| UFC-177 | UI web-SPA explorer skeleton (Vite + SolidJS + TS, honest-stub, axe) | ui | UFC-174, UFC-175 | ADR-0013 | TODO |
+| UFC-177 | UI web-SPA explorer skeleton (Vite + SolidJS + TS, honest-stub, axe) | ui | UFC-174, UFC-175 | ADR-0013 | DONE (P0-14) |
 
 P0-12: i18n `i18n/{en,ru,zh}.toml` → `src/i18n.rs` + `web/i18n/*.json`
 (паритет — `tests/i18n_parity.rs`); WCAG AA contrast gate —
-`tests/wcag_contrast.rs`; axe-core job в CI — честный skeleton до P0-14.
+`tests/wcag_contrast.rs`, значения пар зафиксированы в
+`crates/ufc-ui/docs/wcag-contrast.md`; axe-core job в CI подключён на P0-14.
 
 P0-13: `ufc-launcher` (bin в `ufc-ui`) — навигация, темы из `tokens`, локаль из
 i18n, несекретный TOML-конфиг, Tab/Shift+Tab/Enter с видимым focus ring,
@@ -400,7 +401,15 @@ honest-stub экраны. Скриншоты пяти экранов получ�
 клавиатура проверена симуляцией событий (`tests/launcher_ui.rs`).
 Интерактивный запуск на Linux и аудит скринридером остаются за человеком —
 ограничение egui a11y и fallback Tauri+Web зафиксированы в `ufc-ui/README.md`
-(ADR-0013 amendment). axe-core job остаётся skeleton до P0-14.
+(ADR-0013 amendment).
+
+P0-14: `tools/explorer/` — Vite + SolidJS + TS: роуты `/`, `/round/:id`,
+`/certs`, `/batches`, `/tx/:id`; стили только из сгенерированного `tokens.css`,
+локали из сгенерированных JSON, типизированный `DataSource` с честным
+`Err(NotImplemented { feature, issue: "UFC-177" })` (инвариант #29). Тесты
+`tests/{routes,i18n,datasource,tokens}` зелёны; CI-джоб `web` прогоняет
+axe-core в headless Chromium на всех роутах в двух темах — 0 критических
+нарушений (инвариант #28). UFC-095..098 остаются `TODO` (Stage 5).
 
 ---
 
