@@ -28,7 +28,7 @@ Strangecoin»).
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
 | Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
-| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 0 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 1 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
 | Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 0 |
@@ -39,7 +39,7 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **22** |
+| **Всего** | UFC-001..177 | **177** | **23** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -113,7 +113,7 @@ Preconditions: Stage 0 закрыт.
 | UFC-022 | Зафиксировать ADR-0008 (SMT + witness v2, ZK-friendly) | docs | UFC-020 | ADR-0008 | DONE |
 | UFC-023 | Зафиксировать ADR-0014 (gas metering) | docs | UFC-020 | ADR-0014 | DONE |
 | UFC-024 | Зафиксировать ADR-0015 (precompiles) | docs | UFC-020 | ADR-0015 | DONE |
-| UFC-025 | `ufc-core/state.rs`: SMT, `apply_block/unapply_block` (чистые), `root_after(block) == block.state_root` | state | UFC-021..024 | ADR-0008; инв. 1 | TODO |
+| UFC-025 | `ufc-core/state.rs`: SMT, `apply_block/unapply_block` (чистые), `root_after(block) == block.state_root` | state | UFC-021..024 | ADR-0008; инв. 1 | DONE (P1-01) |
 | UFC-026 | Witness v2: `prove_storage/verify_storage_proof`, code preimages (`blake3(code)==code_hash`) | state | UFC-025 | ADR-0008 | TODO |
 | UFC-027 | Stateless verify: `verify_block_stateless` + light-client тест | state | UFC-026 | ADR-0008 | TODO |
 | UFC-028 | `ufc-vm-wasm`: wasmi runtime, host functions (secp256k1_verify, bls_verify, blake3, keccak, storage_read/write, call/delegatecall/staticcall, block_context, gas_left, emit_log) | vm | UFC-021 | ADR-0007 | TODO |

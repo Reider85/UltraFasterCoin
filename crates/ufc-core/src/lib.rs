@@ -10,6 +10,7 @@ pub mod consensus_rules;
 pub mod error;
 pub mod event;
 pub mod serialize;
+pub mod state;
 
 /// Ожидаемый blake3-хэш детерминированного testnet-генезиса из `config/genesis.json`.
 ///

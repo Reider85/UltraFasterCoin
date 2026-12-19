@@ -341,3 +341,122 @@ pub fn txid(canonical_bytes: &[u8]) -> [u8; 32] {
 pub fn genesis_hash(canonical_bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(canonical_bytes).as_bytes()
 }
+
+/// Максимальная длина значения storage-слота (одно 32-байтовое слово).
+pub const MAX_STORAGE_VALUE_LEN: usize = 32;
+
+/// Максимальная длина значения листа SMT (аккаунт — 90 байт).
+/// TODO(ADR-0008 amendment): зафиксировать лимит значения узла в ADR.
+pub const MAX_NODE_VALUE_LEN: usize = 128;
+
+/// Каноническое представление аккаунта в SMT (ARCHITECT §3.2, ADR-0008).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountWire {
+    /// Монотонный счётчик отправителя.
+    pub nonce: u64,
+    /// Баланс в базисных единицах.
+    pub balance: u128,
+    /// blake3-хэш байткода контракта.
+    pub code_hash: [u8; 32],
+    /// Корень отдельного sparse-поддерева storage контракта.
+    pub storage_root: [u8; 32],
+}
+
+/// Каноническое представление узла SMT; формат не зависит от хэш-функции.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NodeWire {
+    /// Лист: полный 256-битный ключ и значение.
+    Leaf {
+        /// Ключ листа.
+        key: [u8; 32],
+        /// Значение (до `MAX_STORAGE_VALUE_LEN` байт).
+        value: Vec<u8>,
+    },
+    /// Внутренний узел: хэши левого и правого поддеревьев.
+    Branch {
+        /// Хэш левого поддерева.
+        left: [u8; 32],
+        /// Хэш правого поддерева.
+        right: [u8; 32],
+    },
+}
+
+fn array32(reader: &mut Reader<'_>, field: &'static str) -> Result<[u8; 32], SerializeError> {
+    let bytes = reader.take(32, field)?;
+    let mut out = [0u8; 32];
+    out.copy_from_slice(bytes);
+    Ok(out)
+}
+
+/// Кодирует аккаунт в канонические байты.
+pub fn encode_account(account: &AccountWire) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.u16(FORMAT_VERSION);
+    writer.u64(account.nonce);
+    writer.u128(account.balance);
+    writer.out.extend_from_slice(&account.code_hash);
+    writer.out.extend_from_slice(&account.storage_root);
+    writer.out
+}
+
+/// Декодирует аккаунт, проверяя версию и длину до аллокации.
+pub fn decode_account(bytes: &[u8]) -> Result<AccountWire, SerializeError> {
+    let mut reader = Reader::new(bytes);
+    let version = reader.u16("format_version")?;
+    check_version(version)?;
+    let nonce = reader.u64("nonce")?;
+    let balance = reader.u128("balance")?;
+    let code_hash = array32(&mut reader, "code_hash")?;
+    let storage_root = array32(&mut reader, "storage_root")?;
+    reader.finish()?;
+    Ok(AccountWire {
+        nonce,
+        balance,
+        code_hash,
+        storage_root,
+    })
+}
+
+/// Кодирует узел SMT в канонические байты (формат фиксирован независимо от хэша).
+pub fn encode_node(node: &NodeWire) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.u16(FORMAT_VERSION);
+    match node {
+        NodeWire::Leaf { key, value } => {
+            writer.u8(0);
+            writer.out.extend_from_slice(key);
+            writer.bytes(value);
+        }
+        NodeWire::Branch { left, right } => {
+            writer.u8(1);
+            writer.out.extend_from_slice(left);
+            writer.out.extend_from_slice(right);
+        }
+    }
+    writer.out
+}
+
+/// Декодирует узел SMT; неполный вход и неизвестный тег → типизированная ошибка.
+pub fn decode_node(bytes: &[u8]) -> Result<NodeWire, SerializeError> {
+    let mut reader = Reader::new(bytes);
+    let version = reader.u16("format_version")?;
+    check_version(version)?;
+    match reader.u8("node.tag")? {
+        0 => {
+            let key = array32(&mut reader, "node.key")?;
+            let value = reader.len_prefixed(MAX_NODE_VALUE_LEN, "node.value")?;
+            reader.finish()?;
+            Ok(NodeWire::Leaf { key, value })
+        }
+        1 => {
+            let left = array32(&mut reader, "node.left")?;
+            let right = array32(&mut reader, "node.right")?;
+            reader.finish()?;
+            Ok(NodeWire::Branch { left, right })
+        }
+        tag => Err(SerializeError::InvalidTag {
+            field: "node.tag",
+            tag,
+        }),
+    }
+}
