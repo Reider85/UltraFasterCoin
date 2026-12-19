@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "ecrecover_valid_v27",
+      "id": 1,
+      "input": "15496e8e727b3f366f3b7c54c8453f8256436f761c1acca03441d7a470f0e807000000000000000000000000000000000000000000000000000000000000001ba194f0069f732e80feda17474bc3bb2ebabaa47fc40e1994b5b3a4da3ad251ab3c885059117de3defaeef0268113ed9836aa4389ecec37b1cdec94e2b57d9a1b",
+      "output": "4a62316623ad457f02cdc5d997ded67a383ec569"
+    },
+    {
+      "name": "ecrecover_high_s",
+      "id": 1,
+      "input": "15496e8e727b3f366f3b7c54c8453f8256436f761c1acca03441d7a470f0e807000000000000000000000000000000000000000000000000000000000000001ba194f0069f732e80feda17474bc3bb2ebabaa47fc40e1994b5b3a4da3ad251abffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "error": "invalid input for precompile 0x1: non-canonical high-s signature"
+    },
+    {
+      "name": "ecrecover_bad_v",
+      "id": 1,
+      "input": "15496e8e727b3f366f3b7c54c8453f8256436f761c1acca03441d7a470f0e8070000000000000000000000000000000000000000000000000000000000000002a194f0069f732e80feda17474bc3bb2ebabaa47fc40e1994b5b3a4da3ad251ab3c885059117de3defaeef0268113ed9836aa4389ecec37b1cdec94e2b57d9a1b",
+      "error": "invalid input for precompile 0x1: invalid recovery id"
+    },
+    {
+      "name": "ecrecover_short_input",
+      "id": 1,
+      "input": "00",
+      "error": "invalid input for precompile 0x1: unexpected input length"
+    },
+    {
+      "name": "sha256_abc",
+      "id": 2,
+      "input": "616263",
+      "output": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "name": "keccak_empty",
+      "id": 3,
+      "input": "",
+      "output": "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    },
+    {
+      "name": "blake3_abc",
+      "id": 4,
+      "input": "616263",
+      "output": "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+    },
+    {
+      "name": "bls_aggregate_valid",
+      "id": 5,
+      "input": "00010000000000000092b1519d80c7f100242818415b971d5d457eedd551810957df0a295b3cc4ca5eac3ac6d7f1151dca1bd1f038c9e23c011935fd99ab26a98fd2a385120b6177eea725a905f428c9b423a2cfb1a6adf950eb983ba4e6cf6f194f40e79828e68c3bac91408d197c1166a17d38eaef54449b4f5609e66eb9774f15e2efba1bd3c617eaac32be406c78058902d001884c75ec",
+      "output": "92b1519d80c7f100242818415b971d5d457eedd551810957df0a295b3cc4ca5eac3ac6d7f1151dca1bd1f038c9e23c011935fd99ab26a98fd2a385120b6177eea725a905f428c9b423a2cfb1a6adf950eb983ba4e6cf6f194f40e79828e68c3bac91408d197c1166a17d38eaef54449b4f5609e66eb9774f15e2efba1bd3c617eaac32be406c78058902d001884c75ec"
+    },
+    {
+      "name": "bls_aggregate_verify_valid",
+      "id": 5,
+      "input": "010f0000007566632d626c732d6d65737361676592b1519d80c7f100242818415b971d5d457eedd551810957df0a295b3cc4ca5eac3ac6d7f1151dca1bd1f038c9e23c011935fd99ab26a98fd2a385120b6177eea725a905f428c9b423a2cfb1a6adf950eb983ba4e6cf6f194f40e79828e68c3bac91408d197c1166a17d38eaef54449b4f5609e66eb9774f15e2efba1bd3c617eaac32be406c78058902d001884c75ec",
+      "output": "01"
+    },
+    {
+      "name": "bls_empty_input",
+      "id": 5,
+      "input": "",
+      "error": "invalid input for precompile 0x5: missing mode"
+    },
+    {
+      "name": "bls_unknown_mode",
+      "id": 5,
+      "input": "02",
+      "error": "invalid input for precompile 0x5: unknown bls mode"
+    },
+    {
+      "name": "bls_zero_count",
+      "id": 5,
+      "input": "000000000000000000",
+      "error": "invalid input for precompile 0x5: empty aggregate"
+    },
+    {
+      "name": "modexp_2_pow_10_mod_1000",
+      "id": 6,
+      "input": "000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002020a03e8",
+      "output": "0018"
+    },
+    {
+      "name": "modexp_zero_to_zero_mod_7",
+      "id": 6,
+      "input": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000107",
+      "output": "01"
+    },
+    {
+      "name": "modexp_truncated_header",
+      "id": 6,
+      "input": "00",
+      "error": "invalid input for precompile 0x6: missing modexp header"
+    },
+    {
+      "name": "modexp_zero_modulus",
+      "id": 6,
+      "input": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100",
+      "error": "invalid input for precompile 0x6: zero modulus"
+    },
+    {
+      "name": "modexp_length_overflow",
+      "id": 6,
+      "input": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "error": "invalid input for precompile 0x6: modexp length too large"
+    },
+    {
+      "name": "unknown_precompile_id",
+      "id": 7,
+      "input": "00",
+      "error": "unknown precompile id: 0x7"
+    }
+  ],
+  "gas_weights": [3000, 60, 30, 30, 1500, 1000]
+}

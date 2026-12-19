@@ -21,12 +21,17 @@
 //! - `consume_fuel(false)`: metering включается в P1-05 (UFC-030). До этого
 //!   `gas_left` — честная typed-заглушка, а `gas_used` всегда 0.
 //! - Ни wall-clock, ни RNG, ни I/O в host-функциях; все крипто-операции —
-//!   через audited crates (`secp256k1`, `blst`, `blake3`, `tiny-keccak`).
+//!   через audited crates (`secp256k1`, `blst`, `sha2`, `blake3`, `tiny-keccak`),
+//!   модульная арифметика modexp — через `num-bigint` (без hand-written big-int).
 //! - Лимиты проверяются до аллокации; ошибки — типизированные, без паник.
 //!
-//! Не реализовано в P1-03 (честные заглушки / следующие промпты): precompiles
-//! (P1-04, UFC-029), gas metering (P1-05, UFC-030), лимиты и reentrancy guard
-//! (P1-06, UFC-031), JSON ABI (P1-07, UFC-032).
+//! Precompiles (`precompiles.rs`, P1-04/UFC-029) доступны из контрактов через
+//! host-функцию `ufc.precompile_call`. Gas-веса зафиксированы как provisional
+//! константы (TODO(ADR-0014 amendment)); списание gas — P1-05.
+//!
+//! Не реализовано (честные заглушки / следующие промпты): gas metering
+//! (P1-05, UFC-030), лимиты и reentrancy guard (P1-06, UFC-031), JSON ABI
+//! (P1-07, UFC-032).
 //!
 //! TODO(ADR-0007 amendment): режим reentrancy и веса host-функций не заданы в
 //! ADR — зафиксированы как константы с пометкой в `README.md` для ревью.
@@ -38,6 +43,7 @@ pub mod abi;
 pub mod error;
 pub mod executor;
 pub mod host;
+pub mod precompiles;
 
 pub use error::{into_vm_error, wasm_error};
 pub use executor::WasmExecutor;

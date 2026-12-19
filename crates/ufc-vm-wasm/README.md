@@ -1,19 +1,44 @@
 # ufc-vm-wasm
 
 Детерминированный WASM-рантайм UltraFasterCoin (ADR-0007): `wasmi` + host
-functions + инверсия зависимостей через `ufc_core::vm_traits`. Зависит только
-от `ufc-core` и audited crypto-крейтов (`secp256k1`, `blst`, `blake3`,
-`tiny-keccak`) — ARCHITECT §9.1. `wasmtime` — только test-only в P1-10.
+functions + precompiles + инверсия зависимостей через `ufc_core::vm_traits`.
+Зависит только от `ufc-core` и audited crypto-крейтов (`secp256k1`, `blst`,
+`sha2`, `blake3`, `tiny-keccak`), модульная арифметика modexp — `num-bigint`
+(без hand-written big-int) — ARCHITECT §9.1. `wasmtime` — только test-only
+в P1-10.
 
 ## Состав
 
 - `HostCtx`/`abi.rs` — проверка границ linear memory до аллокации и
   буферизация эффектов кадра (write/log коммитятся только при успехе).
-- `host.rs` — 12 host functions модуля `ufc`: `secp256k1_verify`, `bls_verify`,
+- `host.rs` — 13 host functions модуля `ufc`: `secp256k1_verify`, `bls_verify`,
   `blake3`, `keccak`, `storage_read`, `storage_write`, `call`, `delegatecall`,
-  `staticcall`, `block_context`, `gas_left`, `emit_log`.
+  `staticcall`, `block_context`, `gas_left`, `emit_log`, `precompile_call`.
+- `precompiles.rs` — 6 прекомпайлов ADR-0015 (`0x01..0x06`): `ecrecover`,
+  `sha256`, `keccak`, `blake3`, `bls_aggregate`, `modexp`; типизированные
+  `PrecompileError`, provisional gas-веса.
 - `executor.rs` — `WasmExecutor: Executor`: загрузка/валидация байткода,
   инстанциация, вызов `invoke`, откат эффектов при revert.
+
+### Precompiles (P1-04)
+
+Контракт вызывает `ufc.precompile_call(id, in_ptr, in_len, out_ptr, out_cap) ->
+i32` (возвращает число записанных байт; ошибки — контролируемые trap’ы с
+типизированным `VmError`). TODO(ADR-0007 amendment): layout host-ABI.
+
+| id | Прекомпайл | Вход | Выход |
+|----|------------|------|-------|
+| 0x01 | ecrecover | 128 B: `hash[32] || v[32 BE] || r[32] || s[32]`, v=0/1 или 27/28, low-s | 20 B адрес = keccak(uncompressed pubkey)[12..] |
+| 0x02 | sha256 | байты | 32 B |
+| 0x03 | keccak256 | байты | 32 B |
+| 0x04 | blake3 | байты | 32 B |
+| 0x05 | bls_aggregate | байт режима `0x00`: `u64 count LE + sigs(count×96) + pks(count×48)`; `0x01`: `u32 msg_len LE + msg + agg_sig(96) + agg_pk(48)` | `agg_sig(96) || agg_pk(48)` либо 1 B статуса |
+| 0x06 | modexp | EIP-198: `len_base[32 BE] || len_exp[32 BE] || len_mod[32 BE] || base || exp || mod` | результат, left-pad до `len_mod` |
+
+TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
+(`MAX_BLS_AGGREGATE_ITEMS=256`, `MAX_MODEXP_LEN=1024`) и подрежимы BLS не
+зафиксированы в ADR — требуют ревью. TODO(ADR-0014 amendment): gas-веса
+`[3000, 60, 30, 30, 1500, 1000]` provisional; списание — P1-05.
 
 ## Детерминизм
 
@@ -32,7 +57,7 @@ functions + инверсия зависимостей через `ufc_core::vm_t
 | 12 host functions Stage 1 | P1-03, реализовано и покрыто fixture-контрактами |
 | `staticcall` read-only, `delegatecall` storage caller-а | P1-03, реализовано |
 | Revert с откатом storage/логов | P1-03, реализовано |
-| Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), не реализовано |
+| Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), реализовано; доступны через `precompile_call` |
 | Gas metering / host weights | P1-05 (UFC-030), не реализовано |
 | Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), не реализовано |
 | JSON ABI / WIT | P1-07 (UFC-032), не реализовано |
@@ -47,10 +72,16 @@ functions + инверсия зависимостей через `ufc_core::vm_t
   DST в ADR-0006 не зафиксирован; до ревью не использовать в консенсусе.
 - Host-ABI layout `block_context` (u16+u64+u64+[u8;32] = 50 байт) и вход
   `(ptr, len)` entry-функции — TODO(ADR-0007 amendment).
+- `precompile_call` (id, ptr, len, out_ptr, out_cap) и форматы прекомпайлов —
+  TODO(ADR-0007/0015 amendment).
+- `MAX_BLS_AGGREGATE_ITEMS = 256`, `MAX_MODEXP_LEN = 1024`,
+  `PRECOMPILE_GAS_WEIGHTS` — TODO(ADR-0014/0015 amendment).
 
 ## Тесты
 
-`cargo test -p ufc-vm-wasm` — 12 интеграционных тестов на закоммиченных
+`cargo test -p ufc-vm-wasm` — интеграционные тесты на закоммиченных
 `tests/fixtures/*.wat`: storage roundtrip, emit_log, call/delegatecall/staticcall
 (включая нарушение read-only), revert, crypto, block_context, gas_left,
-типизированные ошибки байткода/экспортов/лимитов и отказ float-кода.
+типизированные ошибки байткода/экспортов/лимитов и отказ float-кода; golden
+`tests/golden/precompiles.json` (все 6 прекомпайлов, валидные и невалидные
+входы) и fixture `precompile_call.wat` (вызов всех 6 из WASM-контракта).

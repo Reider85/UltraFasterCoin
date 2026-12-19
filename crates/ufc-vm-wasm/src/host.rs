@@ -10,6 +10,7 @@ use wasmi::Caller;
 use crate::abi::{
     check_log, check_storage_write, read_bytes, read_key, trap, write_bytes, HostCtx,
 };
+use crate::precompiles;
 
 /// Имя модуля импорта, под которым контракт получает host functions.
 pub const HOST_MODULE: &str = "ufc";
@@ -175,11 +176,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
                 };
                 let valid = Signature::from_bytes(&sig)
                     .ok()
-                    .and_then(|signature| {
-                        PublicKey::from_bytes(&pubkey)
-                            .ok()
-                            .map(|pk| (signature, pk))
-                    })
+                    .zip(PublicKey::from_bytes(&pubkey).ok())
                     .map(|(signature, pk)| {
                         signature.verify(true, &msg, BLS_DST, &[], &pk, true)
                             == BLST_ERROR::BLST_SUCCESS
@@ -430,6 +427,56 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
                 };
                 caller.data_mut().logs.push(log);
                 Ok(())
+            },
+        )
+        .map_err(|e| VmError::Instantiation(e.to_string()))?;
+
+    linker
+        .func_wrap(
+            HOST_MODULE,
+            "precompile_call",
+            |mut caller: Caller<'_, HostCtx<'_>>,
+             id: i32,
+             input_ptr: u32,
+             input_len: u32,
+             out_ptr: u32,
+             out_cap: u32|
+             -> Result<i32, wasmi::Error> {
+                let id = match u8::try_from(id) {
+                    Ok(id) => id,
+                    Err(_) => {
+                        return trap(
+                            &mut caller,
+                            VmError::InvalidInput {
+                                function: "precompile_call",
+                                reason: "invalid precompile id",
+                            },
+                        )
+                    }
+                };
+                let input = match read_bytes(&caller, input_ptr, input_len) {
+                    Ok(bytes) => bytes,
+                    Err(err) => return trap(&mut caller, err),
+                };
+                let output = match precompiles::call(id, &input) {
+                    Ok(bytes) => bytes,
+                    Err(err) => return trap(&mut caller, err.into_vm_error()),
+                };
+                let cap = usize::try_from(out_cap).unwrap_or(usize::MAX);
+                if output.len() > cap {
+                    return trap(
+                        &mut caller,
+                        VmError::LimitExceeded {
+                            field: "precompile_output",
+                            len: output.len(),
+                            max: cap,
+                        },
+                    );
+                }
+                if let Err(err) = write_bytes(&mut caller, out_ptr, &output) {
+                    return trap(&mut caller, err);
+                }
+                Ok(i32::try_from(output.len()).unwrap_or(i32::MAX))
             },
         )
         .map_err(|e| VmError::Instantiation(e.to_string()))?;
