@@ -225,6 +225,18 @@ impl<'a> Reader<'a> {
         Ok(self.take(len, field)?.to_vec())
     }
 
+    fn take_node_bytes(&mut self) -> Result<&'a [u8], SerializeError> {
+        let len = usize::try_from(self.u32("node.encoded_len")?).unwrap_or(usize::MAX);
+        if len > MAX_NODE_VALUE_LEN * 4 {
+            return Err(SerializeError::LimitExceeded {
+                field: "node.encoded_len",
+                len,
+                max: MAX_NODE_VALUE_LEN * 4,
+            });
+        }
+        self.take(len, "node.bytes")
+    }
+
     fn finish(self) -> Result<(), SerializeError> {
         let len = self.bytes.len().saturating_sub(self.pos);
         if len > 0 {
@@ -459,4 +471,209 @@ pub fn decode_node(bytes: &[u8]) -> Result<NodeWire, SerializeError> {
             tag,
         }),
     }
+}
+
+/// Версия формата witness v2; эволюционирует независимо от `FORMAT_VERSION`.
+pub const WITNESS_FORMAT_VERSION: u16 = 1;
+
+/// TODO(ADR-0008 amendment): зафиксировать лимит числа узлов в proof в ADR.
+pub const MAX_WITNESS_NODES: usize = 4096;
+/// TODO(ADR-0008 amendment): зафиксировать лимит числа ключей в multi-proof.
+pub const MAX_PROOF_KEYS: usize = 1024;
+/// TODO(ADR-0008 amendment): зафиксировать лимит числа code preimages.
+pub const MAX_CODE_PREIMAGES: usize = 64;
+/// Лимит длины байткода контракта (ROADMAP Этап 1, P1-06).
+pub const MAX_CODE_LEN: usize = 24 * 1024;
+
+/// TODO(ADR-0014 amendment): зафиксировать лимит числа receipt в блоке.
+pub const MAX_RECEIPTS_PER_BLOCK: usize = 1024;
+/// TODO(ADR-0014 amendment): зафиксировать лимит числа логов в receipt.
+pub const MAX_RECEIPT_LOGS: usize = 32;
+/// TODO(ADR-0014 amendment): зафиксировать лимит длины одного лога.
+pub const MAX_LOG_LEN: usize = 4096;
+
+/// Успешный статус исполнения (инвариант #13).
+pub const RECEIPT_STATUS_SUCCESS: u8 = 1;
+/// Неуспешный статус исполнения (инвариант #13).
+pub const RECEIPT_STATUS_FAILURE: u8 = 0;
+
+/// Неизменяемый receipt исполнения (инвариант #13, P1-08 расширит тип).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Receipt {
+    /// `RECEIPT_STATUS_SUCCESS` или `RECEIPT_STATUS_FAILURE`.
+    pub status: u8,
+    /// Потраченный gas; проверка значения — P1-05 (UFC-030).
+    pub gas_used: u64,
+    /// Логи, испущенные контрактом.
+    pub logs: Vec<Vec<u8>>,
+}
+
+/// Каноническое представление узла storage-поддерева с адресом владельца.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StorageNodeWire {
+    /// Адрес контракта — владельца поддерева.
+    pub address: [u8; 32],
+    /// Узел SMT.
+    pub node: NodeWire,
+}
+
+/// Компактный multi-proof: узлы аккаунтов и storage-поддеревьев без дублей.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StorageProofWire {
+    /// Узлы на путях к аккаунтам (основное дерево).
+    pub account_nodes: Vec<NodeWire>,
+    /// Узлы на путях к слотам (по одному поддереву на адрес).
+    pub storage_nodes: Vec<StorageNodeWire>,
+}
+
+/// Код контракта, поставляемый вместе с witness'ом (ADR-0008).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodePreimageWire {
+    /// Ожидаемый blake3-хэш кода (вычисляется через `StateHasher`).
+    pub code_hash: [u8; 32],
+    /// Байты байткода.
+    pub code: Vec<u8>,
+}
+
+/// Witness v2: доказательства доступа и code preimages (ADR-0008).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WitnessWire {
+    /// Версия формата witness (независим от `FORMAT_VERSION`).
+    pub format_version: u16,
+    /// Компактный multi-proof по затронутым ключам.
+    pub storage: StorageProofWire,
+    /// Код контрактов для stateless-исполнения.
+    pub code_preimages: Vec<CodePreimageWire>,
+}
+
+/// Кодирует receipt в канонические байты.
+pub fn encode_receipt(receipt: &Receipt) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.u16(FORMAT_VERSION);
+    writer.u8(receipt.status);
+    writer.u64(receipt.gas_used);
+    writer.u32(u32::try_from(receipt.logs.len()).unwrap_or(u32::MAX));
+    for log in &receipt.logs {
+        writer.bytes(log);
+    }
+    writer.out
+}
+
+/// Декодирует receipt; неполный вход и лимиты → типизированная ошибка.
+pub fn decode_receipt(bytes: &[u8]) -> Result<Receipt, SerializeError> {
+    let mut reader = Reader::new(bytes);
+    let version = reader.u16("receipt.format_version")?;
+    check_version(version)?;
+    let status = reader.u8("receipt.status")?;
+    let gas_used = reader.u64("receipt.gas_used")?;
+    let count = usize::try_from(reader.u32("receipt.logs.len")?).unwrap_or(usize::MAX);
+    if count > MAX_RECEIPT_LOGS {
+        return Err(SerializeError::LimitExceeded {
+            field: "receipt.logs.len",
+            len: count,
+            max: MAX_RECEIPT_LOGS,
+        });
+    }
+    let mut logs = Vec::with_capacity(count);
+    for _ in 0..count {
+        logs.push(reader.len_prefixed(MAX_LOG_LEN, "receipt.log")?);
+    }
+    reader.finish()?;
+    Ok(Receipt {
+        status,
+        gas_used,
+        logs,
+    })
+}
+
+/// Кодирует witness v2 в канонические байты.
+pub fn encode_witness(witness: &WitnessWire) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.u16(witness.format_version);
+    writer.u32(u32::try_from(witness.storage.account_nodes.len()).unwrap_or(u32::MAX));
+    for node in &witness.storage.account_nodes {
+        writer.bytes(&encode_node(node));
+    }
+    writer.u32(u32::try_from(witness.storage.storage_nodes.len()).unwrap_or(u32::MAX));
+    for entry in &witness.storage.storage_nodes {
+        writer.out.extend_from_slice(&entry.address);
+        writer.bytes(&encode_node(&entry.node));
+    }
+    writer.u32(u32::try_from(witness.code_preimages.len()).unwrap_or(u32::MAX));
+    for preimage in &witness.code_preimages {
+        writer.out.extend_from_slice(&preimage.code_hash);
+        writer.bytes(&preimage.code);
+    }
+    writer.out
+}
+
+fn read_nodes(
+    reader: &mut Reader<'_>,
+    field: &'static str,
+) -> Result<Vec<NodeWire>, SerializeError> {
+    let count = usize::try_from(reader.u32(field)?).unwrap_or(usize::MAX);
+    if count > MAX_WITNESS_NODES {
+        return Err(SerializeError::LimitExceeded {
+            field,
+            len: count,
+            max: MAX_WITNESS_NODES,
+        });
+    }
+    let mut nodes = Vec::with_capacity(count);
+    for _ in 0..count {
+        nodes.push(decode_node(reader.take_node_bytes()?)?);
+    }
+    Ok(nodes)
+}
+
+/// Декодирует witness v2; лимиты проверяются до аллокации.
+pub fn decode_witness(bytes: &[u8]) -> Result<WitnessWire, SerializeError> {
+    let mut reader = Reader::new(bytes);
+    let format_version = reader.u16("witness.format_version")?;
+    if format_version != WITNESS_FORMAT_VERSION {
+        return Err(SerializeError::InvalidVersion {
+            found: format_version,
+            expected: WITNESS_FORMAT_VERSION,
+        });
+    }
+    let account_nodes = read_nodes(&mut reader, "witness.account_nodes")?;
+    let storage_count =
+        usize::try_from(reader.u32("witness.storage_nodes.len")?).unwrap_or(usize::MAX);
+    if storage_count > MAX_WITNESS_NODES {
+        return Err(SerializeError::LimitExceeded {
+            field: "witness.storage_nodes.len",
+            len: storage_count,
+            max: MAX_WITNESS_NODES,
+        });
+    }
+    let mut storage_nodes = Vec::with_capacity(storage_count);
+    for _ in 0..storage_count {
+        let address = array32(&mut reader, "witness.storage.address")?;
+        let node = decode_node(reader.take_node_bytes()?)?;
+        storage_nodes.push(StorageNodeWire { address, node });
+    }
+    let preimage_count =
+        usize::try_from(reader.u32("witness.code_preimages.len")?).unwrap_or(usize::MAX);
+    if preimage_count > MAX_CODE_PREIMAGES {
+        return Err(SerializeError::LimitExceeded {
+            field: "witness.code_preimages.len",
+            len: preimage_count,
+            max: MAX_CODE_PREIMAGES,
+        });
+    }
+    let mut code_preimages = Vec::with_capacity(preimage_count);
+    for _ in 0..preimage_count {
+        let code_hash = array32(&mut reader, "witness.code_hash")?;
+        let code = reader.len_prefixed(MAX_CODE_LEN, "witness.code")?;
+        code_preimages.push(CodePreimageWire { code_hash, code });
+    }
+    reader.finish()?;
+    Ok(WitnessWire {
+        format_version,
+        storage: StorageProofWire {
+            account_nodes,
+            storage_nodes,
+        },
+        code_preimages,
+    })
 }

@@ -72,12 +72,14 @@ fn block_from(pre: &TestState, changes: &[Change]) -> Block {
             format_version: FORMAT_VERSION,
             state_root: EMPTY_HASH,
             ops: ops.clone(),
+            receipts: Vec::new(),
         })
         .expect("probe apply must succeed");
     Block {
         format_version: FORMAT_VERSION,
         state_root: probe.state_root,
         ops,
+        receipts: Vec::new(),
     }
 }
 
@@ -272,6 +274,7 @@ fn unapply_rejects_wrong_root() {
         format_version: FORMAT_VERSION,
         state_root: [0xffu8; 32],
         ops: Vec::new(),
+        receipts: Vec::new(),
     };
     assert_eq!(
         TestState::empty().unapply_block(&block),

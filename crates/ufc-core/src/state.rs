@@ -4,7 +4,7 @@
 //! Хэш-функция вынесена за трейт `StateHasher`; формат узлов фиксирован в
 //! `serialize::NodeWire` и не меняется при смене хэшера (ADR-0008 amendment).
 
-use crate::serialize::{self, AccountWire, NodeWire, SerializeError, FORMAT_VERSION};
+use crate::serialize::{self, AccountWire, NodeWire, Receipt, SerializeError, FORMAT_VERSION};
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::TryInto;
 use std::fmt;
@@ -78,6 +78,8 @@ pub struct Block {
     pub state_root: Hash,
     /// Изменения состояния.
     pub ops: Vec<StateOp>,
+    /// Receipts исполнения; проверка gas — P1-05 (UFC-030).
+    pub receipts: Vec<Receipt>,
 }
 
 /// Результат чистого применения блока.
@@ -117,6 +119,11 @@ enum Node {
 fn bit(key: &Key, depth: usize) -> bool {
     let byte = key.get(depth / 8).copied().unwrap_or(0);
     ((byte >> (7 - (depth % 8))) & 1) == 1
+}
+
+/// Направление пути в SMT на заданной глубине (для proof-верификации).
+pub(crate) fn bit_at(key: &Key, depth: usize) -> bool {
+    bit(key, depth)
 }
 
 fn hash_node<H: StateHasher>(node: &Node) -> Hash {
@@ -317,6 +324,58 @@ impl<H: StateHasher> Smt<H> {
         None
     }
 
+    /// Собирает узлы на пути к ключу, включая конечный лист.
+    pub(crate) fn collect_path(&self, key: &Key) -> Vec<NodeWire> {
+        let mut path = Vec::new();
+        let mut current = self.root;
+        let mut depth = 0usize;
+        while current != EMPTY_HASH && depth < DEPTH {
+            match self.nodes.get(&current) {
+                Some(Node::Leaf {
+                    key: existing,
+                    value,
+                }) => {
+                    path.push(NodeWire::Leaf {
+                        key: *existing,
+                        value: value.clone(),
+                    });
+                    break;
+                }
+                Some(Node::Branch { left, right }) => {
+                    path.push(NodeWire::Branch {
+                        left: *left,
+                        right: *right,
+                    });
+                    current = if bit(key, depth) { *right } else { *left };
+                    depth += 1;
+                }
+                None => break,
+            }
+        }
+        path
+    }
+
+    /// Восстанавливает дерево из proof-узлов без полного state.
+    pub(crate) fn from_proof_nodes(root: Hash, nodes: &[NodeWire]) -> Self {
+        let mut tree = Self::empty();
+        for wire in nodes {
+            let node = match wire {
+                NodeWire::Leaf { key, value } => Node::Leaf {
+                    key: *key,
+                    value: value.clone(),
+                },
+                NodeWire::Branch { left, right } => Node::Branch {
+                    left: *left,
+                    right: *right,
+                },
+            };
+            let hash = hash_node::<H>(&node);
+            tree.nodes.insert(hash, node);
+        }
+        tree.root = root;
+        tree
+    }
+
     /// Вставляет или обновляет 32-байтовое значение storage.
     pub fn set(&mut self, key: Key, value: Value) {
         self.set_bytes(key, value.to_vec());
@@ -398,6 +457,25 @@ impl<H: StateHasher> State<H> {
     /// Корень состояния (корень дерева аккаунтов).
     pub fn root(&self) -> Hash {
         self.accounts.root()
+    }
+
+    /// Основное дерево аккаунтов (для построения witness).
+    pub(crate) fn account_tree(&self) -> &Smt<H> {
+        &self.accounts
+    }
+
+    /// Поддерево storage контракта (для построения witness).
+    pub(crate) fn storage_tree(&self, address: &Key) -> Option<&Smt<H>> {
+        self.storages.get(address)
+    }
+
+    /// Собирает состояние из восстановленных деревьев proof'ов.
+    pub(crate) fn from_parts(accounts: Smt<H>, storages: BTreeMap<Key, Smt<H>>) -> Self {
+        Self {
+            accounts,
+            storages,
+            _hasher: PhantomData,
+        }
     }
 
     /// Возвращает аккаунт по адресу.
@@ -577,6 +655,7 @@ mod tests {
             format_version: FORMAT_VERSION,
             state_root: [0xffu8; 32],
             ops: Vec::new(),
+            receipts: Vec::new(),
         };
         assert!(matches!(
             State::<Blake3Hasher>::empty().unapply_block(&block),
@@ -590,6 +669,7 @@ mod tests {
             format_version: 2,
             state_root: EMPTY_HASH,
             ops: Vec::new(),
+            receipts: Vec::new(),
         };
         assert_eq!(
             State::<Blake3Hasher>::empty().apply_block(&block),
