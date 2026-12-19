@@ -1,0 +1,168 @@
+//! `WasmExecutor` — реализация [`Executor`] на wasmi (ADR-0007).
+//!
+//! Загрузка байткода → валидация → линковка host functions → инстанциация →
+//! вызов entry-функции. Эффекты кадра буферизуются и коммитятся только при
+//! успехе, что даёт корректный revert-путь (ADR-0014, инвариант #13).
+
+use ufc_core::{
+    serialize::{RECEIPT_STATUS_FAILURE, RECEIPT_STATUS_SUCCESS},
+    vm_traits::{ExecutionOutcome, ExecutionParams, Executor, Host, VmError},
+};
+use wasmi::{Config, Engine, Extern, Instance, Linker, Module, Store, TypedFunc};
+
+use crate::{
+    abi::{HostCtx, MAX_HOST_BUFFER},
+    error::into_vm_error,
+    host,
+};
+
+/// TODO(ADR-0007 amendment): смещение входных данных в linear memory контракта.
+pub const INPUT_PTR: u32 = 0;
+
+/// TODO(ADR-0007 amendment): входные данные передаются как `(ptr, len)`;
+/// entry-функция возвращает `RECEIPT_STATUS_SUCCESS`/`FAILURE` как `i32`.
+pub type EntryFunc = TypedFunc<(i32, i32), i32>;
+
+/// Исполнитель контрактов; не знает о `state` и о конкретном хосте.
+#[derive(Debug, Clone)]
+pub struct WasmExecutor {
+    engine: Engine,
+}
+
+impl Default for WasmExecutor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl WasmExecutor {
+    /// Создаёт движок с жёстко зафиксированной детерминированной конфигурацией.
+    pub fn new() -> Self {
+        let mut config = Config::default();
+        config.floats(false);
+        config.wasm_multi_memory(false);
+        config.wasm_tail_call(false);
+        config.wasm_reference_types(false);
+        config.allow_start_fn(false);
+        config.consume_fuel(false);
+        Self {
+            engine: Engine::new(&config),
+        }
+    }
+
+    fn instantiate<'a>(
+        &self,
+        code: &[u8],
+        host: &'a mut dyn Host,
+        static_context: bool,
+    ) -> Result<(Store<HostCtx<'a>>, Instance, EntryFunc), VmError> {
+        let module = Module::new(&self.engine, code)
+            .map_err(|error| VmError::InvalidBytecode(error.to_string()))?;
+        let mut linker = Linker::<HostCtx<'a>>::new(&self.engine);
+        host::register(&mut linker)?;
+        let context = HostCtx::new(host, static_context);
+        let mut store = Store::new(&self.engine, context);
+        let instance = linker
+            .instantiate_and_start(&mut store, &module)
+            .map_err(|error| VmError::Instantiation(error.to_string()))?;
+        let entry_name = "invoke";
+        let entry = instance
+            .get_export(&store, entry_name)
+            .and_then(Extern::into_func)
+            .ok_or_else(|| VmError::MissingImport {
+                module: "contract".to_string(),
+                name: entry_name.to_string(),
+            })?;
+        Self::contract_memory(&store, &instance)?;
+        let typed: EntryFunc = entry
+            .typed(&store)
+            .map_err(|error| VmError::Instantiation(error.to_string()))?;
+        Ok((store, instance, typed))
+    }
+
+    fn contract_memory(
+        store: &Store<HostCtx<'_>>,
+        instance: &Instance,
+    ) -> Result<wasmi::Memory, VmError> {
+        instance
+            .get_export(store, "memory")
+            .and_then(Extern::into_memory)
+            .ok_or_else(|| VmError::MissingImport {
+                module: "contract".to_string(),
+                name: "memory".to_string(),
+            })
+    }
+}
+
+impl Executor for WasmExecutor {
+    fn execute(
+        &self,
+        host: &mut dyn Host,
+        code: &[u8],
+        input: &[u8],
+        params: &ExecutionParams,
+    ) -> Result<ExecutionOutcome, VmError> {
+        if code.len() > ufc_core::serialize::MAX_CODE_LEN {
+            return Err(VmError::LimitExceeded {
+                field: "code",
+                len: code.len(),
+                max: ufc_core::serialize::MAX_CODE_LEN,
+            });
+        }
+        if input.len() > MAX_HOST_BUFFER {
+            return Err(VmError::LimitExceeded {
+                field: "input",
+                len: input.len(),
+                max: MAX_HOST_BUFFER,
+            });
+        }
+        if params.entry != "invoke" {
+            return Err(VmError::NotImplemented {
+                feature: "custom entry function",
+                issue: "UFC-028",
+            });
+        }
+
+        let (mut store, instance, entry) = self.instantiate(code, host, params.static_context)?;
+        let memory = Self::contract_memory(&store, &instance)?;
+        memory
+            .write(&mut store, INPUT_PTR as usize, input)
+            .map_err(|_| VmError::MemoryBounds {
+                ptr: INPUT_PTR,
+                len: u32::try_from(input.len()).unwrap_or(u32::MAX),
+            })?;
+
+        let call_result = entry.call(
+            &mut store,
+            (
+                i32::try_from(INPUT_PTR).unwrap_or(i32::MAX),
+                input.len() as i32,
+            ),
+        );
+        let context = store.into_data();
+        if let Some(error) = context.error {
+            return Err(error);
+        }
+        let status = call_result.map_err(|error| into_vm_error(&params.entry, error))?;
+        match status {
+            s if s == i32::from(RECEIPT_STATUS_SUCCESS) => {
+                let logs = context.commit()?;
+                Ok(ExecutionOutcome {
+                    status: RECEIPT_STATUS_SUCCESS,
+                    output: Vec::new(),
+                    logs,
+                    gas_used: 0,
+                })
+            }
+            s if s == i32::from(RECEIPT_STATUS_FAILURE) => Err(VmError::ContractRevert),
+            other => Err(VmError::InvalidInput {
+                function: "invoke",
+                reason: if other > 0 {
+                    "unknown positive status"
+                } else {
+                    "unknown negative status"
+                },
+            }),
+        }
+    }
+}

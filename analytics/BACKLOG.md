@@ -28,7 +28,7 @@ Strangecoin»).
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
 | Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
-| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 3 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 4 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 0 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 0 |
 | Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 0 |
@@ -39,7 +39,7 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 0 |
 | Сквозные треки | UFC-160..173 | 14 | 0 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **25** |
+| **Всего** | UFC-001..177 | **177** | **26** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -116,7 +116,7 @@ Preconditions: Stage 0 закрыт.
 | UFC-025 | `ufc-core/state.rs`: SMT, `apply_block/unapply_block` (чистые), `root_after(block) == block.state_root` | state | UFC-021..024 | ADR-0008; инв. 1 | DONE (P1-01) |
 | UFC-026 | Witness v2: `prove_storage/verify_storage_proof`, code preimages (`blake3(code)==code_hash`) | state | UFC-025 | ADR-0008 | DONE (P1-02) |
 | UFC-027 | Stateless verify: `verify_block_stateless` + light-client тест | state | UFC-026 | ADR-0008 | DONE (P1-02) |
-| UFC-028 | `ufc-vm-wasm`: wasmi runtime, host functions (secp256k1_verify, bls_verify, blake3, keccak, storage_read/write, call/delegatecall/staticcall, block_context, gas_left, emit_log) | vm | UFC-021 | ADR-0007 | TODO |
+| UFC-028 | `ufc-vm-wasm`: wasmi runtime, host functions (secp256k1_verify, bls_verify, blake3, keccak, storage_read/write, call/delegatecall/staticcall, block_context, gas_left, emit_log) | vm | UFC-021 | ADR-0007 | DONE (P1-03) |
 | UFC-029 | Precompiles: ecrecover, sha256, keccak, blake3, bls_aggregate, modexp | vm | UFC-028 | ADR-0015 | TODO |
 | UFC-030 | Gas metering: instruction counting + host weights | vm | UFC-028 | ADR-0014 | TODO |
 | UFC-031 | VM limits: code 24KB, storage 1MB, depth 1024; reentrancy guard | vm | UFC-028 | Инв. (threat 20) | TODO |
@@ -130,6 +130,21 @@ Preconditions: Stage 0 закрыт.
 DoD Stage 1: single-node regtest полный цикл; deploy/call контрактов; witness
 verify проходит; fuzzing 0 crashes за 7 дней; changelog `0.2.0 — core + VM +
 state`.
+
+Сверка P1-03 (нового UFC ID не вводит): крейт `ufc-vm-wasm` добавлен в
+workspace; в `ufc-core/vm_traits.rs` — трейты `Host`/`Executor` (инверсия по
+§9.1, `ufc-vm-wasm` зависит только от core и audited crypto). Реализованы
+загрузка/валидация/инстанциация/invoke, все 12 host functions Этапа 1,
+read-only `staticcall`, storage-контекст `delegatecall`, откат эффектов при
+revert. Политика детерминизма: `floats(false)`, SIMD/memory64 не включены,
+`allow_start_fn(false)`, `consume_fuel(false)`. 12 fixture-контрактов
+(`crates/ufc-vm-wasm/tests/fixtures/*.wat`) + 12 интеграционных тестов green;
+`cargo tree -p ufc-vm-wasm` не нарушает §9.1. Честные переносы (инвариант #29):
+precompiles — P1-04 (UFC-029), gas metering/`gas_left` — P1-05 (UFC-030),
+лимиты/reentrancy — P1-06 (UFC-031), JSON ABI — P1-07 (UFC-032). Параметры,
+не зафиксированные ADR (`BLOCK_GAS_LIMIT_PLACEHOLDER`, `ROUND_PLACEHOLDER`,
+`BLS_DST`, `MAX_HOST_BUFFER`, host-ABI layout) — константы с
+`TODO(ADR-xxxx amendment)` (правило 10 P1-00).
 
 ---
 

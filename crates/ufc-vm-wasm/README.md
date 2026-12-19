@@ -1,0 +1,56 @@
+# ufc-vm-wasm
+
+Детерминированный WASM-рантайм UltraFasterCoin (ADR-0007): `wasmi` + host
+functions + инверсия зависимостей через `ufc_core::vm_traits`. Зависит только
+от `ufc-core` и audited crypto-крейтов (`secp256k1`, `blst`, `blake3`,
+`tiny-keccak`) — ARCHITECT §9.1. `wasmtime` — только test-only в P1-10.
+
+## Состав
+
+- `HostCtx`/`abi.rs` — проверка границ linear memory до аллокации и
+  буферизация эффектов кадра (write/log коммитятся только при успехе).
+- `host.rs` — 12 host functions модуля `ufc`: `secp256k1_verify`, `bls_verify`,
+  `blake3`, `keccak`, `storage_read`, `storage_write`, `call`, `delegatecall`,
+  `staticcall`, `block_context`, `gas_left`, `emit_log`.
+- `executor.rs` — `WasmExecutor: Executor`: загрузка/валидация байткода,
+  инстанциация, вызов `invoke`, откат эффектов при revert.
+
+## Детерминизм
+
+- `floats(false)`: float-опкоды отклоняются валидатором (решение P1-03).
+- SIMD/relaxed-SIMD/memory64 не включены в сборку `wasmi`; `multi_memory`,
+  `tail_call`, `reference_types` отключены явно; `allow_start_fn(false)`.
+- `consume_fuel(false)`: metering включается P1-05 (UFC-030). `gas_left` —
+  честная typed-заглушка `NotImplemented { issue: "UFC-030" }`, `gas_used = 0`.
+- Ни wall-clock, ни RNG, ни I/O в консенсусном пути.
+
+## Честный статус (инвариант #29)
+
+| Возможность | Статус |
+|-------------|--------|
+| Загрузка/валидация/instantiate/invoke | P1-03, реализовано |
+| 12 host functions Stage 1 | P1-03, реализовано и покрыто fixture-контрактами |
+| `staticcall` read-only, `delegatecall` storage caller-а | P1-03, реализовано |
+| Revert с откатом storage/логов | P1-03, реализовано |
+| Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), не реализовано |
+| Gas metering / host weights | P1-05 (UFC-030), не реализовано |
+| Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), не реализовано |
+| JSON ABI / WIT | P1-07 (UFC-032), не реализовано |
+
+## Параметры с пометкой `TODO(ADR-xxxx amendment)` (правило 10)
+
+- `MAX_HOST_BUFFER` = 1 MiB (ADR-0007 storage limit) — TODO(ADR-0007 amendment).
+- `BLOCK_GAS_LIMIT_PLACEHOLDER` = 0 — TODO(ADR-0014/0019), P1-09 зафиксирует
+  значение в `ufc-core/economics.rs`.
+- `ROUND_PLACEHOLDER` = 0 — TODO(ADR-0001), round — концепция DAG Stage 2+.
+- `BLS_DST` = `"UFC_BLS_VERIFY_V1_TODO_ADR0006"` — TODO(ADR-0006 amendment),
+  DST в ADR-0006 не зафиксирован; до ревью не использовать в консенсусе.
+- Host-ABI layout `block_context` (u16+u64+u64+[u8;32] = 50 байт) и вход
+  `(ptr, len)` entry-функции — TODO(ADR-0007 amendment).
+
+## Тесты
+
+`cargo test -p ufc-vm-wasm` — 12 интеграционных тестов на закоммиченных
+`tests/fixtures/*.wat`: storage roundtrip, emit_log, call/delegatecall/staticcall
+(включая нарушение read-only), revert, crypto, block_context, gas_left,
+типизированные ошибки байткода/экспортов/лимитов и отказ float-кода.
