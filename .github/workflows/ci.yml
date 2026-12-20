@@ -60,7 +60,7 @@ jobs:
 
       - name: Build fuzz targets
         working-directory: fuzz
-        run: cargo fuzz build
+        run: cargo +nightly fuzz build
 
   web:
     name: web-SPA build, smoke and axe-core gate

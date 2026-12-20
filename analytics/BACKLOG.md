@@ -106,6 +106,14 @@ roundtrip, genesis, reproducible builds и changelog закрыты
 
 Счётчик Stage 0 в сводке не меняется (18/20): P0-10 не добавляет новый UFC ID.
 
+Сверка CI (фикс джобов run 50523337209, коммит `b32b761`; новых ID не вводится —
+UFC-005, UFC-018): шаг `Build fuzz targets` в `.github/workflows/ci.yml`
+выполняет `cargo +nightly fuzz build` — явный nightly обязателен, так как корневой
+`rust-toolchain.toml` (`1.97.1`) переопределяет тулчейн, установленный
+`dtolnay/rust-toolchain@nightly`, а `-Zsanitizer=address` от cargo-fuzz принимается
+только nightly. Падение матрицы `check` из-за `clippy::manual_option_zip` в
+`ufc-vm-wasm/src/host.rs` закрыто коммитом `d91ff68` (P1-04, замена на `.ok().zip`).
+
 ---
 
 ## Stage 1 — Ядро + WASM VM + SMT state (single-validator)
