@@ -4,7 +4,7 @@
 профессионального клиента, P1-11..P1-15)
 **Дата:** 2026-12-19
 **Связь:** `analytics/ARCHITECT.md` (v1.0), `analytics/ROADMAP.md` (v1.0, Этап 1),
-`analytics/BACKLOG.md` (v1.0, UFC-021..037), `analytics/prompt-stage0.md` (v1.0 —
+`analytics/BACKLOG.md` (v1.0, UFC-021..037), `analytics/prompt-stage0.md` (v1.1 —
 шаблон и правила P0-00).
 **Назначение:** готовые промпты для AI-агента (Claude Code / Codex / Cursor),
 исполняющего Stage 1 проекта UltraFasterCoin. Каждый промпт самодостаточен,
