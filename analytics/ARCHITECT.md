@@ -139,6 +139,9 @@ WASM/wasmi, RocksDB, Noise-транспорт, Apache-2.0, UFIP-governance по 
                               └───────────────────────────────────────────────┘
 ```
 
+Стрелки внутри блока — поток данных/вызовов рантайма, не крейт-зависимости
+(крейт-зависимости — §9.1).
+
 Внешние интерфейсы:
 - **P2P-протокол** (бинарный, Noise XX): DAG-сообщения (batch/bundle/certificate),
   sharding-сообщения (receipt, confirmation certificate), gossip, sync.
@@ -622,21 +625,26 @@ ufc-sdk, tools/devnet, tools/explorer, tools/agent-console
 ```
 
 - `ufc-dag` не знает про ordering; `ufc-bft` не знает про dissemination;
-- `ufc-shard` оркестрирует core-rules + node; не дублирует консенсус;
-- `ufc-rollup` и `ufc-channels` — надстройки над core-правилами + api;
+- `ufc-shard` содержит только правила поверх core-rules; оркестрацию
+  per-shard DAG/ordering выполняет `ufc-node`, компонующий `ufc-dag` +
+  `ufc-bft` + `ufc-shard` (крейт-зависимость shard → dag/bft запрещена);
+- `ufc-rollup` и `ufc-channels` — надстройки над core-rules; их API-фасад
+  предоставляет `ufc-node` (зависимость `ufc-api → ufc-node`, не наоборот);
 - api/mcp/ui — потребители node, никогда не внутренностей.
 
 ---
 
 ## 10. Типы узлов
 
-Один бинарник, режим в конфиге (`node_mode`):
+Один бинарник `ufc-node`, режим в конфиге (`node_mode`):
 - **validator** — primary + workers, участие в DAG/ordering (+ шарды по
   назначению);
 - **full** — валидация + исполнение, без подписей консенсуса;
 - **light** — beacon headers + witnesses (верификация без полного state);
-- **archival** — полная история + все шарды + receipts (для indexer);
-- **rollup-prover** — отдельный сервис (`tools/prover/`);
+- **archival** — полная история + все шарды + receipts (для indexer).
+
+Отдельные сервисы (не режимы `ufc-node`):
+- **rollup-prover** — `tools/prover/`;
 - **faucet/indexer** — отдельные процессы.
 
 ---
@@ -661,19 +669,23 @@ ufc-sdk, tools/devnet, tools/explorer, tools/agent-console
 
 ---
 
-## 12. Open questions (для ADR/UFIP)
+## 12. Открытые вопросы (статус ADR/UFIP)
 
-1. **Коммит-правило Bullshark-варианта**: какой именно вариант fast/slow path
-   фиксировать (Bullshark-1 vs Jolteon hybrid)? — ADR-0002.
-2. **Размер комитета и число шардов на старте**: N=40/K=4 vs N=100/K=8? — ADR-0003.
-3. **zkVM выбор**: RISC-V-based (SP1-class) vs WASM-native prover? — ADR-0004.
-4. **DA-структура**: blobs в Narwhal-батчах vs отдельный blob-DAG? — ADR-0004.
+1. **Коммит-правило Bullshark-варианта** — закрыт: ADR-0002 (Bullshark
+   fast/slow path + Jolteon/HotStuff fallback).
+2. **Размер комитета и число шардов на старте** — закрыт: ADR-0003 (N=40,
+   K=4; изменение — через UFIP).
+3. **zkVM выбор** — закрыт: ADR-0004 (RISC-V-based zkVM, SP1/RISC Zero класс).
+4. **DA-структура** — закрыт: ADR-0004 (blobs в Narwhal-батчах, blobs as
+   first-class через сертификаты `2f+1`).
 5. **Threshold encryption**: нужен ли на старте или leaderless ordering
-   достаточно? — UFIP.
-6. **Модель state expiry** в шардированной цепи (per-shard TTL?) — UFIP.
-7. **Каналы: TTL закрытия (challenge epochs)** и лимит открытых каналов per
-   account — ADR-0005.
-8. **Shared sequencing для rollup v2** (через DAG) — ADR-0004 amendment.
+   достаточно? — открыт, UFIP (реализация UFIP-gated).
+6. **Модель state expiry** в шардированной цепи (per-shard TTL?) — открыт,
+   UFIP.
+7. **Каналы: TTL закрытия (challenge epochs)** — закрыт: ADR-0005 (T=2 эпохи;
+   лимит открытых каналов per account — UFC-145).
+8. **Shared sequencing для rollup v2** (через DAG) — открыт: направление
+   зафиксировано ADR-0004, UFIP draft — UFC-135.
 
 ---
 

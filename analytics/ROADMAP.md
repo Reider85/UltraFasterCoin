@@ -19,9 +19,11 @@ ROADMAP:
   BFT-ordering (Stage 2–3);
 - шардирование (Stage 7) и rollup/каналы (Stage 8) — полноценные стадии, а не
   research-заметки;
-- dev-experience и agent/UI-слои (Stage 5) идут **до** шардирования, чтобы
-  testnet-экосистема (SDK, devnet, MCP/ACP, explorer) тестировала шардирование
-  и rollup как готовые продукты, а не лабораторные прототипы.
+- dev-experience и agent/UI-слои (Stage 5; UI-фундамент вынесен в Stage 0 по
+  решению мейнтейнера — `analytics/prompt-stage0.md` §2) идут **до**
+  шардирования, чтобы testnet-экосистема (SDK, devnet, MCP/ACP, explorer)
+  тестировала шардирование и rollup как готовые продукты, а не лабораторные
+  прототипы.
 
 ## Принципы планирования
 
@@ -42,7 +44,7 @@ ROADMAP:
 ## Карта зависимостей
 
 ```
-Stage 0: Фундамент (license, CI, serialize, wallet, genesis, threat model, TLA+)
+Stage 0: Фундамент (license, CI, serialize, wallet, genesis, threat model, TLA+, UI-фундамент)
    │
    ├──▶ Stage 1: Ядро + WASM VM + SMT state (single-validator)
    │        │
@@ -119,6 +121,10 @@ Stage 0: Фундамент (license, CI, serialize, wallet, genesis, threat mod
       cross-links, no orphan items).
 - [ ] README.md: позиционирование UFC (DAG + BFT + sharding + rollup +
       agent-native), ссылки на ARCHITECT/ROADMAP.
+- [ ] UI-фундамент (вынесен из Stage 5 по решению мейнтейнера, см.
+      `analytics/prompt-stage0.md` §2): design system `tokens.toml` → egui
+      tokens + web tokens.css; i18n en/ru/zh + WCAG AA CI-gate; egui launcher
+      skeleton; web-SPA explorer skeleton (`UFC-174..177`).
 
 ### Definition of Done
 
@@ -130,6 +136,9 @@ Stage 0: Фундамент (license, CI, serialize, wallet, genesis, threat mod
 - [ ] Reproducible builds в CI.
 - [ ] ADR-0006 (secp256k1+BLS — наследование Strangecoin ADR-0001/0003),
       ADR-0012 (UFIP governance), ADR-0009 (Noise/собственный стек).
+- [ ] UI-фундамент Stage 0: tokens codegen + паритет, i18n parity, WCAG AA
+      contrast gate, egui launcher skeleton, web-SPA explorer skeleton +
+      axe-gate (`UFC-174..177`); `UFC-095..098` остаются в Stage 5.
 - [ ] Changelog: `0.1.0 — foundation`.
 
 ### Риски
@@ -363,14 +372,16 @@ JSON-RPC eth_*/ufc_*/agent_*, MCP, ACP, SDK Rust/TS/Python, agent devnet,
       local DAG network с funded агентами (наследование AI-P05).
 - [ ] Faucet: отдельный процесс, HD hot wallet, квоты, captcha seam, web UI.
 
-**UI (crate `ufc-ui`, наследование ADR-0031/0036):**
-- [ ] Design system: `tokens.toml` → egui tokens + web tokens.css; i18n
-      en/ru/zh единый источник; WCAG AA CI-gate (axe + contrast).
-- [ ] egui launcher: wallet, node dashboard (rounds/certificates/committee),
-      agent activity, tx/round detail, settings.
-- [ ] Web-SPA (SolidJS+Vite+TS): explorer (rounds/certs/batches), agent console
-      (ACP inspector, escrow lifecycle, MCP playground), faucet, docs site
-      (mdBook).
+**UI (crate `ufc-ui`, наследование ADR-0031/0036; фундамент — Stage 0, `UFC-174..177`):**
+- [ ] UI expansion: компоненты и экраны Stage 5, расширение i18n и WCAG AA
+      gate на все экраны (фундамент tokens/i18n/contrast — `UFC-174/175`).
+- [ ] egui launcher: реальные данные для wallet, node dashboard
+      (rounds/certificates/committee), agent activity, tx/round detail,
+      settings (skeleton — `UFC-176`).
+- [ ] Web-SPA (SolidJS+Vite+TS): подключение к `ufc-api`, explorer
+      (rounds/certs/batches/shards), agent console (ACP inspector, escrow
+      lifecycle, MCP playground), faucet, docs site (mdBook) (skeleton —
+      `UFC-177`).
 - [ ] Indexer (crate `ufc-indexer`): GraphQL + activity index (agents, ACP,
       batches).
 
@@ -624,8 +635,8 @@ channels для ACP-агентов.
 
 1. Прочитать `ARCHITECT.md` §1–§6 и §14 (agent orientation).
 2. Закрыть Stage 0 (workspace, serialize, wallet, genesis, threat model,
-   TLA+ skeleton, BACKLOG).
-3. Написать ADR-0001 и ADR-0002 до любого кода DAG (Stage 2/3 preconditions).
+   TLA+ skeleton, BACKLOG, UI-фундамент).
+3. Соблюдать принятые ADR-0001/0002 во всём коде DAG (Stage 2/3 preconditions).
 4. Не переходить к Stage 2 до DoD Stage 0 и Stage 1.
 
 **Принцип:** без канонической сериализации, подписанного wallet и
