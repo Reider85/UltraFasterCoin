@@ -2,7 +2,8 @@
 //!
 //! Все функции зарегистрированы под модулем [`HOST_MODULE`]. Криптография —
 //! только audited crates; доступ к state/логам/контексту — через `Host`.
-//! `gas_left` — честная typed-заглушка до P1-05 (UFC-030).
+//! Gas host-функций списывается до выполнения операции по весам из
+//! `crate::gas_weights` (P1-05/UFC-030, ADR-0014).
 
 use ufc_core::vm_traits::{CallKind, CallRequest, HostError, Log, VmError};
 use wasmi::Caller;
@@ -10,6 +11,8 @@ use wasmi::Caller;
 use crate::abi::{
     check_log, check_storage_write, read_bytes, read_key, trap, write_bytes, HostCtx,
 };
+use crate::gas;
+use crate::gas_weights::{HostFunction, PRECOMPILE_CALL_BASE_WEIGHT};
 use crate::precompiles;
 
 /// Имя модуля импорта, под которым контракт получает host functions.
@@ -58,6 +61,7 @@ fn do_call(
     out_ptr: u32,
     out_cap: u32,
 ) -> Result<i32, wasmi::Error> {
+    gas::charge(caller, HostFunction::Call.weight())?;
     let callee = match read_key(caller, callee_ptr, "call") {
         Ok(key) => key,
         Err(err) => return trap(caller, err),
@@ -66,17 +70,21 @@ fn do_call(
         Ok(bytes) => bytes,
         Err(err) => return trap(caller, err),
     };
+    let gas_limit = gas::remaining_gas(caller)?;
     let outcome = {
         let ctx = caller.data_mut();
         match ctx.host.call(CallRequest {
             kind,
             callee,
             input,
+            gas_limit,
         }) {
             Ok(outcome) => outcome,
+            Err(HostError::OutOfGas) => return gas::trap_out_of_gas(caller),
             Err(err) => return host_trap(caller, err),
         }
     };
+    gas::charge(caller, outcome.gas_used)?;
     if outcome.output.len() > usize::try_from(out_cap).unwrap_or(usize::MAX) {
         return trap(
             caller,
@@ -100,7 +108,7 @@ fn do_call(
     }
 }
 
-/// Регистрирует все 12 host functions в линкере.
+/// Регистрирует все 13 host functions в линкере.
 pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), VmError> {
     linker
         .func_wrap(
@@ -111,6 +119,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
              sig_ptr: u32,
              pubkey_ptr: u32|
              -> Result<i32, wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::Secp256k1Verify.weight())?;
                 let hash = match read_key(&caller, hash_ptr, "secp256k1_verify") {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -158,6 +167,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
              sig_ptr: u32,
              pubkey_ptr: u32|
              -> Result<i32, wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::BlsVerify.weight())?;
                 let msg = match read_bytes(&caller, msg_ptr, msg_len) {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -196,6 +206,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
              len: u32,
              out_ptr: u32|
              -> Result<(), wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::Blake3.weight())?;
                 let bytes = match read_bytes(&caller, ptr, len) {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -218,6 +229,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
              len: u32,
              out_ptr: u32|
              -> Result<(), wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::Keccak.weight())?;
                 let bytes = match read_bytes(&caller, ptr, len) {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -244,6 +256,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
              out_ptr: u32,
              out_cap: u32|
              -> Result<i32, wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::StorageRead.weight())?;
                 let key = match read_key(&caller, key_ptr, "storage_read") {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -279,6 +292,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
              val_ptr: u32,
              val_len: u32|
              -> Result<(), wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::StorageWrite.weight())?;
                 let key = match read_key(&caller, key_ptr, "storage_write") {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -376,6 +390,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
             HOST_MODULE,
             "block_context",
             |mut caller: Caller<'_, HostCtx<'_>>, out_ptr: u32| -> Result<(), wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::BlockContext.weight())?;
                 let context = caller.data().host.block_context().clone();
                 let mut bytes = Vec::with_capacity(BLOCK_CONTEXT_LEN as usize);
                 bytes.extend_from_slice(&context.chain_id.to_le_bytes());
@@ -395,13 +410,8 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
             HOST_MODULE,
             "gas_left",
             |mut caller: Caller<'_, HostCtx<'_>>| -> Result<i32, wasmi::Error> {
-                trap(
-                    &mut caller,
-                    VmError::NotImplemented {
-                        feature: "gas_left",
-                        issue: "UFC-030",
-                    },
-                )
+                gas::charge(&mut caller, HostFunction::GasLeft.weight())?;
+                gas::remaining_gas_i32(&caller)
             },
         )
         .map_err(|e| VmError::Instantiation(e.to_string()))?;
@@ -411,6 +421,7 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
             HOST_MODULE,
             "emit_log",
             |mut caller: Caller<'_, HostCtx<'_>>, ptr: u32, len: u32| -> Result<(), wasmi::Error> {
+                gas::charge(&mut caller, HostFunction::EmitLog.weight())?;
                 let data = match read_bytes(&caller, ptr, len) {
                     Ok(v) => v,
                     Err(e) => return trap(&mut caller, e),
@@ -454,6 +465,11 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
                         )
                     }
                 };
+                let weight = match precompiles::gas_weight(id) {
+                    Ok(weight) => weight.saturating_add(PRECOMPILE_CALL_BASE_WEIGHT),
+                    Err(err) => return trap(&mut caller, err.into_vm_error()),
+                };
+                gas::charge(&mut caller, weight)?;
                 let input = match read_bytes(&caller, input_ptr, input_len) {
                     Ok(bytes) => bytes,
                     Err(err) => return trap(&mut caller, err),

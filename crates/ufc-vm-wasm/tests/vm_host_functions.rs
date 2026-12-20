@@ -129,6 +129,7 @@ impl Host for TestHost<'_> {
         }
         let mut context = params();
         context.static_context = request.kind == CallKind::StaticCall;
+        context.gas_limit = request.gas_limit;
         let log_start = self.logs.len();
         let executor = self.executor;
         let result = executor.execute(self, &code, &request.input, &context);
@@ -142,12 +143,15 @@ impl Host for TestHost<'_> {
                 gas_used: outcome.gas_used,
             }),
             Err(error) => {
-                self.last_error = Some(error);
+                self.last_error = Some(error.clone());
+                if matches!(error, VmError::OutOfGas { .. }) {
+                    return Err(HostError::OutOfGas);
+                }
                 Ok(CallOutcome {
                     status: RECEIPT_STATUS_FAILURE,
                     output: Vec::new(),
                     logs: Vec::new(),
-                    gas_used: 0,
+                    gas_used: request.gas_limit,
                 })
             }
         }
@@ -319,16 +323,13 @@ fn block_context_exposes_chain_id_round_limit_and_sender() {
 }
 
 #[test]
-fn gas_left_is_honest_typed_stub_until_p1_05() {
+fn gas_left_is_no_longer_a_stub() {
     let executor = WasmExecutor::new();
     let mut host = TestHost::new(&executor);
-    assert_eq!(
-        host.run("gas_left", b"").unwrap_err(),
-        VmError::NotImplemented {
-            feature: "gas_left",
-            issue: "UFC-030",
-        }
-    );
+    let outcome = host.run("gas_left", b"").unwrap();
+    assert_eq!(outcome.status, RECEIPT_STATUS_SUCCESS);
+    assert!(outcome.gas_used > 0);
+    assert!(outcome.gas_used < params().gas_limit);
 }
 
 #[test]

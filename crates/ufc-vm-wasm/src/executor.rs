@@ -13,6 +13,7 @@ use wasmi::{Config, Engine, Extern, Instance, Linker, Module, Store, TypedFunc};
 use crate::{
     abi::{HostCtx, MAX_HOST_BUFFER},
     error::into_vm_error,
+    gas::{fuel_to_gas, gas_to_fuel},
     host,
 };
 
@@ -44,7 +45,7 @@ impl WasmExecutor {
         config.wasm_tail_call(false);
         config.wasm_reference_types(false);
         config.allow_start_fn(false);
-        config.consume_fuel(false);
+        config.consume_fuel(true);
         Self {
             engine: Engine::new(&config),
         }
@@ -55,12 +56,13 @@ impl WasmExecutor {
         code: &[u8],
         host: &'a mut dyn Host,
         static_context: bool,
+        gas_limit: u64,
     ) -> Result<(Store<HostCtx<'a>>, Instance, EntryFunc), VmError> {
         let module = Module::new(&self.engine, code)
             .map_err(|error| VmError::InvalidBytecode(error.to_string()))?;
         let mut linker = Linker::<HostCtx<'a>>::new(&self.engine);
         host::register(&mut linker)?;
-        let context = HostCtx::new(host, static_context);
+        let context = HostCtx::new(host, static_context, gas_limit);
         let mut store = Store::new(&self.engine, context);
         let instance = linker
             .instantiate_and_start(&mut store, &module)
@@ -123,13 +125,25 @@ impl Executor for WasmExecutor {
             });
         }
 
-        let (mut store, instance, entry) = self.instantiate(code, host, params.static_context)?;
+        let (mut store, instance, entry) =
+            self.instantiate(code, host, params.static_context, params.gas_limit)?;
         let memory = Self::contract_memory(&store, &instance)?;
         memory
             .write(&mut store, INPUT_PTR as usize, input)
             .map_err(|_| VmError::MemoryBounds {
                 ptr: INPUT_PTR,
                 len: u32::try_from(input.len()).unwrap_or(u32::MAX),
+            })?;
+
+        let initial_fuel = gas_to_fuel(params.gas_limit).ok_or(VmError::OutOfGas {
+            limit: params.gas_limit,
+            used: params.gas_limit,
+        })?;
+        store
+            .set_fuel(initial_fuel)
+            .map_err(|error| VmError::Invoke {
+                function: "set_fuel".to_string(),
+                reason: error.to_string(),
             })?;
 
         let call_result = entry.call(
@@ -139,11 +153,23 @@ impl Executor for WasmExecutor {
                 input.len() as i32,
             ),
         );
+        let gas_used = params
+            .gas_limit
+            .saturating_sub(fuel_to_gas(store.get_fuel().unwrap_or(0)));
         let context = store.into_data();
         if let Some(error) = context.error {
             return Err(error);
         }
-        let status = call_result.map_err(|error| into_vm_error(&params.entry, error))?;
+        let status = call_result.map_err(|error| {
+            if error.as_trap_code() == Some(wasmi::TrapCode::OutOfFuel) {
+                VmError::OutOfGas {
+                    limit: params.gas_limit,
+                    used: gas_used,
+                }
+            } else {
+                into_vm_error(&params.entry, error)
+            }
+        })?;
         match status {
             s if s == i32::from(RECEIPT_STATUS_SUCCESS) => {
                 let logs = context.commit()?;
@@ -151,7 +177,7 @@ impl Executor for WasmExecutor {
                     status: RECEIPT_STATUS_SUCCESS,
                     output: Vec::new(),
                     logs,
-                    gas_used: 0,
+                    gas_used,
                 })
             }
             s if s == i32::from(RECEIPT_STATUS_FAILURE) => Err(VmError::ContractRevert),

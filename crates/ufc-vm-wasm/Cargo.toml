@@ -19,6 +19,7 @@ wasmi.workspace = true
 
 [dev-dependencies]
 hex.workspace = true
+proptest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wat.workspace = true

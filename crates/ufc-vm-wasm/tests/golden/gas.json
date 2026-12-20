@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "fuel_per_gas": 1,
+  "weights_version": 1,
+  "host_weights": [1000, 1500, 30, 30, 100, 200, 700, 700, 700, 10, 2, 50, 10],
+  "precompile_call_base_weight": 10,
+  "gas_used": {
+    "storage_roundtrip": 540,
+    "emit_log": 125
+  }
+}

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Gas metering Stage 1 (P1-05, UFC-030): `ufc-vm-wasm/gas.rs` и
+  `gas_weights.rs` — instruction counting через wasmi fuel, версионированная
+  таблица весов host-функций, списание до операции, типизированный
+  `VmError::OutOfGas` с полным revert кадра, реальный `gas_left`, передача
+  остатка gas во вложенные вызовы (`CallRequest.gas_limit`/
+  `CallOutcome.gas_used`). Конверсия fuel↔gas и веса provisional с пометкой
+  `TODO(ADR-0014 amendment)`, защищены golden `tests/golden/gas.json` и
+  proptest детерминизма `gas_used`.
 - Precompiles Stage 1 (P1-04, UFC-029): `ufc-vm-wasm/precompiles.rs` —
   ecrecover, sha256, keccak, blake3, bls_aggregate (агрегация и
   агрегированная верификация), modexp (EIP-198-подобный формат) по адресам

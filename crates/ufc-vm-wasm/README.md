@@ -19,6 +19,8 @@ functions + precompiles + инверсия зависимостей через `
   `PrecompileError`, provisional gas-веса.
 - `executor.rs` — `WasmExecutor: Executor`: загрузка/валидация байткода,
   инстанциация, вызов `invoke`, откат эффектов при revert.
+- `gas.rs` / `gas_weights.rs` (P1-05) — конверсия fuel↔gas, списание весов до
+  операции, типизированный `OutOfGas`, версионированная таблица весов.
 
 ### Precompiles (P1-04)
 
@@ -38,15 +40,19 @@ i32` (возвращает число записанных байт; ошибк�
 TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 (`MAX_BLS_AGGREGATE_ITEMS=256`, `MAX_MODEXP_LEN=1024`) и подрежимы BLS не
 зафиксированы в ADR — требуют ревью. TODO(ADR-0014 amendment): gas-веса
-`[3000, 60, 30, 30, 1500, 1000]` provisional; списание — P1-05.
+`[3000, 60, 30, 30, 1500, 1000]` provisional; списание реализовано в P1-05
+(UFC-030) через `gas.rs`.
 
 ## Детерминизм
 
 - `floats(false)`: float-опкоды отклоняются валидатором (решение P1-03).
 - SIMD/relaxed-SIMD/memory64 не включены в сборку `wasmi`; `multi_memory`,
   `tail_call`, `reference_types` отключены явно; `allow_start_fn(false)`.
-- `consume_fuel(false)`: metering включается P1-05 (UFC-030). `gas_left` —
-  честная typed-заглушка `NotImplemented { issue: "UFC-030" }`, `gas_used = 0`.
+- `consume_fuel(true)` (P1-05/UFC-030): инструкции считаются fuel-счётчиком
+  wasmi; веса host-функций списываются до операции; `gas_left` возвращает
+  реальный остаток; `gas_used` — детерминированная функция от `(code, input,
+  state)`. Источник лимита — `ExecutionParams.gas_limit` (блок остаётся
+  placeholder до P1-09). OutOfGas → полный revert кадра.
 - Ни wall-clock, ни RNG, ни I/O в консенсусном пути.
 
 ## Честный статус (инвариант #29)
@@ -58,7 +64,7 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 | `staticcall` read-only, `delegatecall` storage caller-а | P1-03, реализовано |
 | Revert с откатом storage/логов | P1-03, реализовано |
 | Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), реализовано; доступны через `precompile_call` |
-| Gas metering / host weights | P1-05 (UFC-030), не реализовано |
+| Gas metering / host weights / OutOfGas revert | P1-05 (UFC-030), реализовано; веса provisional |
 | Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), не реализовано |
 | JSON ABI / WIT | P1-07 (UFC-032), не реализовано |
 
@@ -66,7 +72,9 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 
 - `MAX_HOST_BUFFER` = 1 MiB (ADR-0007 storage limit) — TODO(ADR-0007 amendment).
 - `BLOCK_GAS_LIMIT_PLACEHOLDER` = 0 — TODO(ADR-0014/0019), P1-09 зафиксирует
-  значение в `ufc-core/economics.rs`.
+  значение в `ufc-core/economics.rs`; P1-05 метрит от `ExecutionParams.gas_limit`.
+- `FUEL_PER_GAS` = 1 и веса host-функций (`gas_weights.rs`, версия 1) —
+  TODO(ADR-0014 amendment), provisional, защищены golden `tests/golden/gas.json`.
 - `ROUND_PLACEHOLDER` = 0 — TODO(ADR-0001), round — концепция DAG Stage 2+.
 - `BLS_DST` = `"UFC_BLS_VERIFY_V1_TODO_ADR0006"` — TODO(ADR-0006 amendment),
   DST в ADR-0006 не зафиксирован; до ревью не использовать в консенсусе.
@@ -85,3 +93,7 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 типизированные ошибки байткода/экспортов/лимитов и отказ float-кода; golden
 `tests/golden/precompiles.json` (все 6 прекомпайлов, валидные и невалидные
 входы) и fixture `precompile_call.wat` (вызов всех 6 из WASM-контракта).
+`tests/gas_metering.rs` (P1-05): golden `tests/golden/gas.json` с фиксированными
+`gas_used`, proptest детерминизма, OutOfGas в инструкции/host-функции/вложенном
+вызове, рекурсивные вызовы, передача gas в callee; `gas_left_value.wat`,
+`write_then_hash.wat`, `write_then_call.wat`.

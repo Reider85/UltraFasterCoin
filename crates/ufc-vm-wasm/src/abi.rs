@@ -16,17 +16,21 @@ pub(crate) struct HostCtx<'a> {
     pub(crate) writes: Vec<([u8; 32], Vec<u8>)>,
     pub(crate) logs: Vec<Log>,
     pub(crate) static_ctx: bool,
+    /// Лимит gas кадра (P1-05/UFC-030): источник для типизированной ошибки
+    /// OutOfGas при списании веса host-функции.
+    pub(crate) gas_limit: u64,
     pub(crate) error: Option<VmError>,
 }
 
 impl<'a> HostCtx<'a> {
     /// Создаёт контекст вызова.
-    pub(crate) fn new(host: &'a mut dyn Host, static_ctx: bool) -> Self {
+    pub(crate) fn new(host: &'a mut dyn Host, static_ctx: bool, gas_limit: u64) -> Self {
         Self {
             host,
             writes: Vec::new(),
             logs: Vec::new(),
             static_ctx,
+            gas_limit,
             error: None,
         }
     }
