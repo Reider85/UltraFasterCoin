@@ -25,17 +25,22 @@
 //!   через audited crates (`secp256k1`, `blst`, `sha2`, `blake3`, `tiny-keccak`),
 //!   модульная арифметика modexp — через `num-bigint` (без hand-written big-int).
 //! - Лимиты проверяются до аллокации; ошибки — типизированные, без паник.
+//! - `limits.rs` (P1-06/UFC-031): код 24 КБ, storage 1 МиБ на контракт,
+//!   глубина вызовов 1024; reentrancy — EIP-150-стиль (gas-limited): повторный
+//!   вход разрешён, но вложенный кадр получает 63/64 остатка gas, а глубина
+//!   ограничена жёстко. Все расчёты — checked arithmetic.
 //!
 //! Precompiles (`precompiles.rs`, P1-04/UFC-029) доступны из контрактов через
 //! host-функцию `ufc.precompile_call`; их веса списываются вместе с весами
 //! host-функций (P1-05/UFC-030). Все числа — provisional константы с пометкой
 //! `TODO(ADR-0014 amendment)` и защищены golden-вектором.
 //!
-//! Не реализовано (честные заглушки / следующие промпты): лимиты и reentrancy
-//! guard (P1-06, UFC-031), JSON ABI (P1-07, UFC-032).
+//! Не реализовано (честные заглушки / следующие промпты): JSON ABI
+//! (P1-07, UFC-032).
 //!
-//! TODO(ADR-0007 amendment): режим reentrancy не задан в ADR — будет
-//! зафиксирован в P1-06. TODO(ADR-0014 amendment): веса и конверсия fuel↔gas
+//! TODO(ADR-0007 amendment): режим reentrancy (EIP-150-стиль) и учёт storage
+//! по байтам кадра зафиксированы константами `limits.rs` и требуют ревью.
+//! TODO(ADR-0014 amendment): веса и конверсия fuel↔gas
 //! provisional, требуют ревью и калибровки (benchmarks, UFC-169).
 
 #![forbid(unsafe_code)]
@@ -47,6 +52,7 @@ pub mod executor;
 pub mod gas;
 pub mod gas_weights;
 pub mod host;
+pub mod limits;
 pub mod precompiles;
 
 pub use error::{into_vm_error, wasm_error};

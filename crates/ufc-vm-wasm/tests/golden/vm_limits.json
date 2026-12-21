@@ -1,0 +1,12 @@
+{
+  "max_code_len": 24576,
+  "max_storage_per_contract": 1048576,
+  "max_call_depth": 1024,
+  "eip150_gas_divisor": 64,
+  "reentrancy_mode": "eip150_gas_limited",
+  "errors": {
+    "code_too_large": "code too large: 24577 > 24576",
+    "storage_limit_exceeded": "storage limit exceeded: 1048577 > 1048576",
+    "depth_limit_exceeded": "call depth limit exceeded: 1024 >= 1024"
+  }
+}

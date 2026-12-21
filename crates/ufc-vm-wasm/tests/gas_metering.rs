@@ -17,6 +17,7 @@ use ufc_core::{
 };
 use ufc_vm_wasm::gas::{fuel_to_gas, gas_to_fuel, FUEL_PER_GAS};
 use ufc_vm_wasm::gas_weights::{HostFunction, GAS_WEIGHTS_VERSION, PRECOMPILE_CALL_BASE_WEIGHT};
+use ufc_vm_wasm::limits::MAX_CALL_DEPTH;
 use ufc_vm_wasm::WasmExecutor;
 
 const CONTRACT: [u8; 32] = [0x11; 32];
@@ -48,11 +49,12 @@ fn code(name: &str) -> Vec<u8> {
     wat::parse_file(format!("tests/fixtures/{name}.wat")).unwrap()
 }
 
-fn params(gas_limit: u64) -> ExecutionParams {
+fn params(gas_limit: u64, call_depth: u32) -> ExecutionParams {
     ExecutionParams {
         gas_limit,
         entry: "invoke".to_string(),
         static_context: false,
+        call_depth,
     }
 }
 
@@ -103,7 +105,7 @@ impl<'a> GasHost<'a> {
     ) -> Result<ExecutionOutcome, VmError> {
         let bytes = code(fixture);
         self.executor
-            .execute(self, &bytes, input, &params(gas_limit))
+            .execute(self, &bytes, input, &params(gas_limit, 0))
     }
 }
 
@@ -142,10 +144,6 @@ impl Host for GasHost<'_> {
     fn call(&mut self, request: CallRequest) -> Result<CallOutcome, HostError> {
         self.depth += 1;
         self.max_depth = self.max_depth.max(self.depth);
-        if self.depth > 32 {
-            self.depth -= 1;
-            return Err(HostError::OutOfGas);
-        }
         let gas_limit = self.inner_gas_override.unwrap_or(request.gas_limit);
         let inner_input = self.recursive_input.clone().unwrap_or(request.input);
         let inner_code = match self.codes.get(&request.callee).cloned() {
@@ -160,9 +158,12 @@ impl Host for GasHost<'_> {
             self.address = request.callee;
         }
         let log_start = self.logs.len();
-        let result = self
-            .executor
-            .execute(self, &inner_code, &inner_input, &params(gas_limit));
+        let result = self.executor.execute(
+            self,
+            &inner_code,
+            &inner_input,
+            &params(gas_limit, request.call_depth),
+        );
         self.address = previous_address;
         self.depth -= 1;
         let inner_logs = self.logs.split_off(log_start);
@@ -320,8 +321,8 @@ fn recursive_calls_exhaust_gas_without_panicking() {
     let error = host.run("call_contract", &input, 8_000).unwrap_err();
     assert!(matches!(&error, VmError::OutOfGas { .. }), "got {error}");
     assert!(
-        host.max_depth < 32,
-        "gas must run out before the recursion guard"
+        host.max_depth < usize::try_from(MAX_CALL_DEPTH).unwrap_or(usize::MAX),
+        "gas must run out before the depth limit"
     );
 }
 

@@ -144,6 +144,7 @@ fn params() -> ExecutionParams {
         gas_limit: 1_000_000,
         entry: "invoke".to_string(),
         static_context: false,
+        call_depth: 0,
     }
 }
 

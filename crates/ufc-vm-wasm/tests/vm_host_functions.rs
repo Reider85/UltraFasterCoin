@@ -27,6 +27,7 @@ fn params() -> ExecutionParams {
         gas_limit: 1_000_000,
         entry: "invoke".to_string(),
         static_context: false,
+        call_depth: 0,
     }
 }
 
@@ -130,6 +131,7 @@ impl Host for TestHost<'_> {
         let mut context = params();
         context.static_context = request.kind == CallKind::StaticCall;
         context.gas_limit = request.gas_limit;
+        context.call_depth = request.call_depth;
         let log_start = self.logs.len();
         let executor = self.executor;
         let result = executor.execute(self, &code, &request.input, &context);
@@ -370,8 +372,7 @@ fn invalid_bytecode_missing_exports_and_limits_are_typed_errors() {
         executor
             .execute(&mut host, &too_big, &[], &params())
             .unwrap_err(),
-        VmError::LimitExceeded {
-            field: "code",
+        VmError::CodeTooLarge {
             len: MAX_CODE_LEN + 1,
             max: MAX_CODE_LEN,
         }

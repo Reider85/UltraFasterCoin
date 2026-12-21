@@ -21,6 +21,8 @@ functions + precompiles + инверсия зависимостей через `
   инстанциация, вызов `invoke`, откат эффектов при revert.
 - `gas.rs` / `gas_weights.rs` (P1-05) — конверсия fuel↔gas, списание весов до
   операции, типизированный `OutOfGas`, версионированная таблица весов.
+- `limits.rs` (P1-06) — код 24 КБ, storage 1 МиБ на контракт, глубина 1024,
+  EIP-150-стиль reentrancy (gas-limited), checked arithmetic.
 
 ### Precompiles (P1-04)
 
@@ -65,12 +67,17 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 | Revert с откатом storage/логов | P1-03, реализовано |
 | Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), реализовано; доступны через `precompile_call` |
 | Gas metering / host weights / OutOfGas revert | P1-05 (UFC-030), реализовано; веса provisional |
-| Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), не реализовано |
+| Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), реализовано: `CodeTooLarge` / `StorageLimitExceeded` / `DepthLimitExceeded`, EIP-150-стиль (gas-limited) |
 | JSON ABI / WIT | P1-07 (UFC-032), не реализовано |
 
 ## Параметры с пометкой `TODO(ADR-xxxx amendment)` (правило 10)
 
 - `MAX_HOST_BUFFER` = 1 MiB (ADR-0007 storage limit) — TODO(ADR-0007 amendment).
+- `MAX_STORAGE_PER_CONTRACT` = 1 MiB, `MAX_CALL_DEPTH` = 1024,
+  `EIP150_GAS_DIVISOR` = 64, режим reentrancy EIP-150-стиль (gas-limited,
+  повторный вход разрешён) — TODO(ADR-0007 amendment); golden
+  `tests/golden/vm_limits.json`. Учёт storage — по байтам кадра; полный
+  per-contract учёт появится со Stage 4 (RocksDB).
 - `BLOCK_GAS_LIMIT_PLACEHOLDER` = 0 — TODO(ADR-0014/0019), P1-09 зафиксирует
   значение в `ufc-core/economics.rs`; P1-05 метрит от `ExecutionParams.gas_limit`.
 - `FUEL_PER_GAS` = 1 и веса host-функций (`gas_weights.rs`, версия 1) —
@@ -97,3 +104,8 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 `gas_used`, proptest детерминизма, OutOfGas в инструкции/host-функции/вложенном
 вызове, рекурсивные вызовы, передача gas в callee; `gas_left_value.wat`,
 `write_then_hash.wat`, `write_then_call.wat`.
+`tests/vm_limits.rs` (P1-06): golden `tests/golden/vm_limits.json`,
+типизированные лимиты (код/storage/глубина), EIP-150-ограничение рекурсии,
+WASM-trap при арифметическом overflow, checked-арифметика без паник;
+фикстуры `code_too_large.wat`, `storage_limit.wat`, `reentrant_call.wat`,
+`arith_overflow.wat`.

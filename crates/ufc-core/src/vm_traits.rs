@@ -67,6 +67,10 @@ pub struct CallRequest {
     /// Остаток gas вызывающего кадра, передаваемый во вложенный вызов
     /// (P1-05/UFC-030); вложенный кадр не может потратить больше.
     pub gas_limit: u64,
+    /// Глубина вложенного кадра (0 для корневого вызова). Хост обязан
+    /// передать это значение в `ExecutionParams.call_depth` вложенного
+    /// исполнения (P1-06/UFC-031).
+    pub call_depth: u32,
 }
 
 /// Результат вложенного вызова.
@@ -92,6 +96,9 @@ pub struct ExecutionParams {
     pub entry: String,
     /// Признак статического (read-only) контекста.
     pub static_context: bool,
+    /// Глубина текущего кадра в стеке вызовов: 0 для корневого вызова,
+    /// увеличивается хостом на 1 для каждого вложенного `call` (P1-06/UFC-031).
+    pub call_depth: u32,
 }
 
 /// Результат исполнения контракта.
@@ -182,6 +189,31 @@ pub enum VmError {
         len: usize,
         /// Предел.
         max: usize,
+    },
+    /// Байткод контракта превышает лимит (24 КБ, ROADMAP Этап 1).
+    #[error("code too large: {len} > {max}")]
+    CodeTooLarge {
+        /// Фактический размер байткода.
+        len: usize,
+        /// Лимит (`ufc_core::serialize::MAX_CODE_LEN`).
+        max: usize,
+    },
+    /// Суммарный объём storage контракта в кадре превышает лимит 1 МиБ
+    /// (ADR-0007, ROADMAP Этап 1).
+    #[error("storage limit exceeded: {len} > {max}")]
+    StorageLimitExceeded {
+        /// Фактическое число байт, которые пытались записать.
+        len: usize,
+        /// Лимит (1 МиБ).
+        max: usize,
+    },
+    /// Глубина стека вызовов достигла предела (1024, ADR-0007).
+    #[error("call depth limit exceeded: {depth} >= {max}")]
+    DepthLimitExceeded {
+        /// Глубина вложенного вызова.
+        depth: u32,
+        /// Предел глубины.
+        max: u32,
     },
     /// Gas исчерпан: `used` равен лимиту кадра, эффекты откатываются
     /// (ADR-0014, инвариант #12; P1-05/UFC-030).

@@ -20,11 +20,20 @@ pub(crate) struct HostCtx<'a> {
     /// OutOfGas при списании веса host-функции.
     pub(crate) gas_limit: u64,
     pub(crate) error: Option<VmError>,
+    /// Глубина текущего кадра в стеке вызовов (P1-06/UFC-031).
+    pub(crate) call_depth: u32,
+    /// Суммарные байты буферизованных записей storage этого кадра (P1-06).
+    pub(crate) storage_used: usize,
 }
 
 impl<'a> HostCtx<'a> {
     /// Создаёт контекст вызова.
-    pub(crate) fn new(host: &'a mut dyn Host, static_ctx: bool, gas_limit: u64) -> Self {
+    pub(crate) fn new(
+        host: &'a mut dyn Host,
+        static_ctx: bool,
+        gas_limit: u64,
+        call_depth: u32,
+    ) -> Self {
         Self {
             host,
             writes: Vec::new(),
@@ -32,7 +41,18 @@ impl<'a> HostCtx<'a> {
             static_ctx,
             gas_limit,
             error: None,
+            call_depth,
+            storage_used: 0,
         }
+    }
+
+    /// Буферизует запись storage, проверив лимит 1 МиБ ДО аллокации
+    /// (P1-06/UFC-031, инвариант #8).
+    pub(crate) fn buffer_write(&mut self, key: [u8; 32], value: Vec<u8>) -> Result<(), VmError> {
+        let next = crate::limits::add_storage_bytes(self.storage_used, value.len())?;
+        self.writes.push((key, value));
+        self.storage_used = next;
+        Ok(())
     }
 
     /// Чтение слота с учётом ещё не закоммиченных записей текущего кадра.

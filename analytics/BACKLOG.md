@@ -28,7 +28,7 @@ Strangecoin»).
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
 | Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
-| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 10 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 11 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 1 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 1 |
 | Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 2 |
@@ -39,7 +39,7 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **50** |
+| **Всего** | UFC-001..177 | **177** | **51** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -51,8 +51,8 @@ UFC-177 — `DONE (P0-14)`. UFC-095..098 остаются `TODO` (Stage 5).
 
 В счётчиках Stage 1–9 и сквозных треков учтены фактически закрытые задачи
 (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..030`, P1-01..P1-05), даже если остальные кодовые задачи стадий ещё
-`TODO`; всего `DONE` — 50/177.
+`UFC-025..031`, P1-01..P1-06), даже если остальные кодовые задачи стадий ещё
+`TODO`; всего `DONE` — 51/177.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -132,7 +132,7 @@ Preconditions: Stage 0 закрыт.
 | UFC-028 | `ufc-vm-wasm`: wasmi runtime, host functions (secp256k1_verify, bls_verify, blake3, keccak, storage_read/write, call/delegatecall/staticcall, block_context, gas_left, emit_log) | vm | UFC-021 | ADR-0007 | DONE (P1-03) |
 | UFC-029 | Precompiles: ecrecover, sha256, keccak, blake3, bls_aggregate, modexp | vm | UFC-028 | ADR-0015 | DONE (P1-04) |
 | UFC-030 | Gas metering: instruction counting + host weights | vm | UFC-028 | ADR-0014 | DONE (P1-05) |
-| UFC-031 | VM limits: code 24KB, storage 1MB, depth 1024; reentrancy guard | vm | UFC-028 | Инв. (threat 20) | TODO |
+| UFC-031 | VM limits: code 24KB, storage 1MB, depth 1024; reentrancy guard | vm | UFC-028 | Инв. (threat 20) | DONE (P1-06) |
 | UFC-032 | JSON ABI (+ задел на WIT) | vm | UFC-028 | ARCHITECT §3.2 | TODO |
 | UFC-033 | Tx-типы: `transfer` / `create` / `call` / `blob` (DA-заготовка) / `stake_deposit` / `stake_withdraw` | core | UFC-025 | ADR-0004/0018 (заготовки) | TODO |
 | UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | TODO |
@@ -185,6 +185,24 @@ revert кадра, реальный `gas_left`, передача остатка 
 рекурсии (явный depth limit 1024 — P1-06/UFC-031, в P1-05 gas-истощение
 до guard-а теста). Честные переносы: лимиты/reentrancy — P1-06 (UFC-031),
 JSON ABI — P1-07 (UFC-032).
+
+Сверка P1-06 (нового UFC ID не вводит): `ufc-vm-wasm/src/limits.rs` фиксирует
+код 24 КБ (`ufc_core::serialize::MAX_CODE_LEN` — единый источник), storage
+1 МиБ на контракт, глубину вызовов 1024 и делитель EIP-150 64. Новые
+типизированные ошибки `VmError::{CodeTooLarge, StorageLimitExceeded,
+DepthLimitExceeded}` в `ufc-core/vm_traits.rs`; `call_depth` проходит через
+`ExecutionParams`/`CallRequest` (инверсия ARCHITECT §9.1 сохранена). Лимит
+storage проверяется до буферизации записи (инвариант #8); полный per-contract
+учёт — Stage 4/RocksDB, честно оговорён в docs. Режим reentrancy выбран
+EIP-150-стиль (gas-limited): повторный вход разрешён, вложенный кадр получает
+63/64 остатка gas, глубина ограничена жёстко; ADR-0007 режим не фиксирует —
+константы и режим помечены `TODO(ADR-0007 amendment)` (правило 10 P1-00).
+Checked arithmetic в `limits.rs`, `executor.rs` и `abi.rs` (без паник).
+Фикстуры `code_too_large.wat`, `storage_limit.wat`, `reentrant_call.wat`,
+`arith_overflow.wat`; golden `tests/golden/vm_limits.json`; тест
+`tests/vm_limits.rs`. Временный depth-guard=32 в тестовом хосте `gas_metering.rs`
+заменён реальным лимитом 1024 (gas по-прежнему истощается раньше).
+Честный перенос: JSON ABI — P1-07 (UFC-032).
 
 ---
 

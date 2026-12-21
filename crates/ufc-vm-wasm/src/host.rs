@@ -13,6 +13,7 @@ use crate::abi::{
 };
 use crate::gas;
 use crate::gas_weights::{HostFunction, PRECOMPILE_CALL_BASE_WEIGHT};
+use crate::limits;
 use crate::precompiles;
 
 /// Имя модуля импорта, под которым контракт получает host functions.
@@ -70,7 +71,13 @@ fn do_call(
         Ok(bytes) => bytes,
         Err(err) => return trap(caller, err),
     };
-    let gas_limit = gas::remaining_gas(caller)?;
+    // EIP-150-стиль (P1-06/UFC-031): во вложенный кадр уходит 63/64 остатка
+    // gas; рекурсия ограничена gas, а не запретом по адресу.
+    let gas_limit = limits::eip150_gas_limit(gas::remaining_gas(caller)?);
+    let call_depth = match limits::next_depth(caller.data().call_depth) {
+        Ok(depth) => depth,
+        Err(err) => return trap(caller, err),
+    };
     let outcome = {
         let ctx = caller.data_mut();
         match ctx.host.call(CallRequest {
@@ -78,6 +85,7 @@ fn do_call(
             callee,
             input,
             gas_limit,
+            call_depth,
         }) {
             Ok(outcome) => outcome,
             Err(HostError::OutOfGas) => return gas::trap_out_of_gas(caller),
@@ -306,7 +314,9 @@ pub(crate) fn register(linker: &mut wasmi::Linker<HostCtx<'_>>) -> Result<(), Vm
                     if let Err(err) = check_storage_write(ctx) {
                         return host_trap(&mut caller, err);
                     }
-                    ctx.writes.push((key, value));
+                    if let Err(err) = ctx.buffer_write(key, value) {
+                        return trap(&mut caller, err);
+                    }
                 }
                 Ok(())
             },

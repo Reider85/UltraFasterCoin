@@ -15,6 +15,7 @@ use crate::{
     error::into_vm_error,
     gas::{fuel_to_gas, gas_to_fuel},
     host,
+    limits::{self, MAX_CODE_LEN},
 };
 
 /// TODO(ADR-0007 amendment): смещение входных данных в linear memory контракта.
@@ -57,12 +58,13 @@ impl WasmExecutor {
         host: &'a mut dyn Host,
         static_context: bool,
         gas_limit: u64,
+        call_depth: u32,
     ) -> Result<(Store<HostCtx<'a>>, Instance, EntryFunc), VmError> {
         let module = Module::new(&self.engine, code)
             .map_err(|error| VmError::InvalidBytecode(error.to_string()))?;
         let mut linker = Linker::<HostCtx<'a>>::new(&self.engine);
         host::register(&mut linker)?;
-        let context = HostCtx::new(host, static_context, gas_limit);
+        let context = HostCtx::new(host, static_context, gas_limit, call_depth);
         let mut store = Store::new(&self.engine, context);
         let instance = linker
             .instantiate_and_start(&mut store, &module)
@@ -104,11 +106,16 @@ impl Executor for WasmExecutor {
         input: &[u8],
         params: &ExecutionParams,
     ) -> Result<ExecutionOutcome, VmError> {
-        if code.len() > ufc_core::serialize::MAX_CODE_LEN {
-            return Err(VmError::LimitExceeded {
-                field: "code",
+        if code.len() > MAX_CODE_LEN {
+            return Err(VmError::CodeTooLarge {
                 len: code.len(),
-                max: ufc_core::serialize::MAX_CODE_LEN,
+                max: MAX_CODE_LEN,
+            });
+        }
+        if params.call_depth >= limits::MAX_CALL_DEPTH {
+            return Err(VmError::DepthLimitExceeded {
+                depth: params.call_depth,
+                max: limits::MAX_CALL_DEPTH,
             });
         }
         if input.len() > MAX_HOST_BUFFER {
@@ -125,8 +132,13 @@ impl Executor for WasmExecutor {
             });
         }
 
-        let (mut store, instance, entry) =
-            self.instantiate(code, host, params.static_context, params.gas_limit)?;
+        let (mut store, instance, entry) = self.instantiate(
+            code,
+            host,
+            params.static_context,
+            params.gas_limit,
+            params.call_depth,
+        )?;
         let memory = Self::contract_memory(&store, &instance)?;
         memory
             .write(&mut store, INPUT_PTR as usize, input)
@@ -150,7 +162,7 @@ impl Executor for WasmExecutor {
             &mut store,
             (
                 i32::try_from(INPUT_PTR).unwrap_or(i32::MAX),
-                input.len() as i32,
+                i32::try_from(input.len()).unwrap_or(i32::MAX),
             ),
         );
         let gas_used = params
