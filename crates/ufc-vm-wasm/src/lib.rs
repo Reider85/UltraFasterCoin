@@ -35,8 +35,12 @@
 //! host-функций (P1-05/UFC-030). Все числа — provisional константы с пометкой
 //! `TODO(ADR-0014 amendment)` и защищены golden-вектором.
 //!
-//! Не реализовано (честные заглушки / следующие промпты): JSON ABI
-//! (P1-07, UFC-032).
+//! JSON ABI (`json_abi.rs`, P1-07/UFC-032): serde-схема интерфейса и частичная
+//! генерация WIT (`wit.rs`); каноническая упаковка аргументов живёт в
+//! `ufc_core::abi_codec`, `serde_json` не попадает в consensus-путь.
+//!
+//! TODO(ADR-0007 amendment): схема вывода селектора, представление 256-битных
+//! чисел/адресов и WIT-lowering зафиксированы provisional-константами.
 //!
 //! TODO(ADR-0007 amendment): режим reentrancy (EIP-150-стиль) и учёт storage
 //! по байтам кадра зафиксированы константами `limits.rs` и требуют ревью.
@@ -52,8 +56,10 @@ pub mod executor;
 pub mod gas;
 pub mod gas_weights;
 pub mod host;
+pub mod json_abi;
 pub mod limits;
 pub mod precompiles;
+pub mod wit;
 
 pub use error::{into_vm_error, wasm_error};
 pub use executor::WasmExecutor;

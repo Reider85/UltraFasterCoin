@@ -1,0 +1,28 @@
+package ufc:contract@0.1.0;
+
+/// Сгенерировано из JSON ABI (UFC-032). Частичная генерация:
+/// u256/i256/address → list<u8> (32 байта LE, i256 — дополнительный код);
+/// fixed_map → list<tuple<K,V>>, длина проверяется каноническим декодером.
+interface api {
+  /// transfer(address,u256,string)
+  transfer: func(to: list<u8>, amount: list<u8>, memo: string) -> bool;
+
+  /// batch(fixed_map<address,u256,2>,array<bool>)
+  batch: func(entries: list<tuple<list<u8>, list<u8>>>, enabled: list<bool>) -> list<u8>;
+
+  /// event Transfer
+  record transfer-event {
+    sender: list<u8>,
+    to: list<u8>,
+    amount: list<u8>,
+  }
+
+  variant events {
+    transfer(transfer-event),
+  }
+
+}
+
+world contract {
+  export api;
+}

@@ -34,9 +34,7 @@ pub fn next_depth(depth: u32) -> Result<u32, VmError> {
 
 /// Gas-лимит вложенного вызова по EIP-150 (Checked arithmetic, без паники).
 pub fn eip150_gas_limit(remaining: u64) -> u64 {
-    remaining
-        .checked_sub(remaining / EIP150_GAS_DIVISOR)
-        .unwrap_or(0)
+    remaining.saturating_sub(remaining / EIP150_GAS_DIVISOR)
 }
 
 /// Добавляет байты буферизованной записи к суммарному объёму storage кадра;

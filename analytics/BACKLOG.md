@@ -133,7 +133,7 @@ Preconditions: Stage 0 закрыт.
 | UFC-029 | Precompiles: ecrecover, sha256, keccak, blake3, bls_aggregate, modexp | vm | UFC-028 | ADR-0015 | DONE (P1-04) |
 | UFC-030 | Gas metering: instruction counting + host weights | vm | UFC-028 | ADR-0014 | DONE (P1-05) |
 | UFC-031 | VM limits: code 24KB, storage 1MB, depth 1024; reentrancy guard | vm | UFC-028 | Инв. (threat 20) | DONE (P1-06) |
-| UFC-032 | JSON ABI (+ задел на WIT) | vm | UFC-028 | ARCHITECT §3.2 | TODO |
+| UFC-032 | JSON ABI (+ задел на WIT) | vm | UFC-028 | ARCHITECT §3.2 | DONE (P1-07) |
 | UFC-033 | Tx-типы: `transfer` / `create` / `call` / `blob` (DA-заготовка) / `stake_deposit` / `stake_withdraw` | core | UFC-025 | ADR-0004/0018 (заготовки) | TODO |
 | UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | TODO |
 | UFC-035 | `ufc-core/economics.rs`: fixed block gas limit, `min_relay_fee` (фаза 0), `block_reward_at_epoch` | economics | UFC-033 | ADR-0019 (контур) | TODO |
@@ -203,6 +203,27 @@ Checked arithmetic в `limits.rs`, `executor.rs` и `abi.rs` (без паник)
 `tests/vm_limits.rs`. Временный depth-guard=32 в тестовом хосте `gas_metering.rs`
 заменён реальным лимитом 1024 (gas по-прежнему истощается раньше).
 Честный перенос: JSON ABI — P1-07 (UFC-032).
+
+Сверка P1-07 (нового UFC ID не вводит): `ufc-core/src/abi_codec.rs` фиксирует
+каноническую упаковку вызова (инвариант #11): `format_version: u16` |
+`selector: [u8; 4]` | `count: u32` | `tag: u8` + значение; типы
+`u256/i256/address` — 32 байта LE, `bytes/string` — `u32 length-prefix`,
+массивы и fixed map — `u32 count`. Лимиты проверяются до аллокации, все
+ошибки типизированы (`AbiCodecError`).
+`ufc-vm-wasm/src/json_abi.rs` — serde-схема `AbiDocument` (функции/входы/выходы,
+события для `emit_log`, типы u256/i256/bytes/bool/address/string/arrays/fixed
+maps) и сверка с каноническим кодеком; `serde` добавлен в runtime-зависимости,
+`serde_json` остаётся dev-зависимостью и в consensus-путь не попадает. Golden:
+`ufc-core/tests/golden/abi.json` (упаковка), `ufc-vm-wasm/tests/golden/abi.json`
+(ABI JSON, selector, event_id), `ufc-vm-wasm/tests/golden/abi.wit`; тесты
+`tests/abi_codec.rs` (proptest roundtrip) и `tests/json_abi.rs` (ABI JSON →
+упаковка → fixture `abi_echo.wat` → декод логов → roundtrip). WIT — частичная
+генерация (`ufc-vm-wasm/src/wit.rs`, example `gen_wit`): u256/i256/address
+lowering в `list<u8>` (32 байта LE, дополнительный код для i256), fixed map —
+в `list<tuple<K,V>>` с проверкой длины декодером; ADR-0007 не фиксирует схему
+lowering, имя пакета и вывод селектора — помечено `TODO(ADR-0007 amendment)`,
+текст `.wit` не валидируется WIT-парсером (честный задел, не полноценная
+поддержка component model).
 
 ---
 

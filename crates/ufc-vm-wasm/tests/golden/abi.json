@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "abi": {
+    "version": 1,
+    "functions": [
+      {
+        "name": "transfer",
+        "inputs": [
+          { "name": "to", "type": { "kind": "address" } },
+          { "name": "amount", "type": { "kind": "u256" } },
+          { "name": "memo", "type": { "kind": "string" } }
+        ],
+        "outputs": [
+          { "name": "ok", "type": { "kind": "bool" } }
+        ]
+      },
+      {
+        "name": "batch",
+        "inputs": [
+          {
+            "name": "entries",
+            "type": {
+              "kind": "fixed_map",
+              "key": { "kind": "address" },
+              "value": { "kind": "u256" },
+              "len": 2
+            }
+          },
+          {
+            "name": "enabled",
+            "type": { "kind": "array", "element": { "kind": "bool" } }
+          }
+        ],
+        "outputs": [
+          { "name": "blob", "type": { "kind": "bytes" } }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "name": "Transfer",
+        "fields": [
+          { "name": "sender", "type": { "kind": "address" } },
+          { "name": "to", "type": { "kind": "address" } },
+          { "name": "amount", "type": { "kind": "u256" } }
+        ]
+      }
+    ]
+  },
+  "call": {
+    "function": "transfer",
+    "hex": "01006a6b91a20300000005aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0100000000000000000000000000000000000000000000000000000000000000070603000000756663"
+  },
+  "expected": {
+    "selector_hex": "6a6b91a2",
+    "event_id_hex": "da4e87dbc8c47caace148bff7027b531897e924ed9012d6e66c5409c68c9c9d2"
+  }
+}
