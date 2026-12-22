@@ -9,6 +9,7 @@
 use tracing_subscriber::EnvFilter;
 
 pub mod error;
+pub mod executor;
 pub mod genesis;
 
 /// Единая точка инициализации structured logging (инвариант: без `println!`).

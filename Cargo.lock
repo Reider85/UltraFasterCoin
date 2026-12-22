@@ -3751,6 +3751,7 @@ name = "ufc-node"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "secp256k1 0.30.0",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3759,7 +3760,9 @@ dependencies = [
  "ufc-core",
  "ufc-net",
  "ufc-storage",
+ "ufc-vm-wasm",
  "ufc-wallet",
+ "wat",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 ufc-core = { path = "../ufc-core" }
+ufc-vm-wasm = { path = "../ufc-vm-wasm" }
 ufc-net = { path = "../ufc-net" }
 ufc-storage = { path = "../ufc-storage" }
 ufc-wallet = { path = "../ufc-wallet" }
@@ -19,6 +20,8 @@ thiserror.workspace = true
 
 [dev-dependencies]
 hex.workspace = true
+secp256k1.workspace = true
+wat.workspace = true
 
 [lints]
 workspace = true

@@ -28,7 +28,7 @@ Strangecoin»).
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
 | Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
-| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 11 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 13 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 1 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 1 |
 | Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 2 |
@@ -39,7 +39,7 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **51** |
+| **Всего** | UFC-001..177 | **177** | **53** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -51,8 +51,8 @@ UFC-177 — `DONE (P0-14)`. UFC-095..098 остаются `TODO` (Stage 5).
 
 В счётчиках Stage 1–9 и сквозных треков учтены фактически закрытые задачи
 (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..031`, P1-01..P1-06), даже если остальные кодовые задачи стадий ещё
-`TODO`; всего `DONE` — 51/177.
+`UFC-025..034`, P1-01..P1-08), даже если остальные кодовые задачи стадий ещё
+`TODO`; всего `DONE` — 53/177.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -134,8 +134,8 @@ Preconditions: Stage 0 закрыт.
 | UFC-030 | Gas metering: instruction counting + host weights | vm | UFC-028 | ADR-0014 | DONE (P1-05) |
 | UFC-031 | VM limits: code 24KB, storage 1MB, depth 1024; reentrancy guard | vm | UFC-028 | Инв. (threat 20) | DONE (P1-06) |
 | UFC-032 | JSON ABI (+ задел на WIT) | vm | UFC-028 | ARCHITECT §3.2 | DONE (P1-07) |
-| UFC-033 | Tx-типы: `transfer` / `create` / `call` / `blob` (DA-заготовка) / `stake_deposit` / `stake_withdraw` | core | UFC-025 | ADR-0004/0018 (заготовки) | TODO |
-| UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | TODO |
+| UFC-033 | Tx-типы: `transfer` / `create` / `call` / `blob` (DA-заготовка) / `stake_deposit` / `stake_withdraw` | core | UFC-025 | ADR-0004/0018 (заготовки) | DONE (P1-08) |
+| UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | DONE (P1-08) |
 | UFC-035 | `ufc-core/economics.rs`: fixed block gas limit, `min_relay_fee` (фаза 0), `block_reward_at_epoch` | economics | UFC-033 | ADR-0019 (контур) | TODO |
 | UFC-036 | `ufc-core/governance.rs`: `consensus_version`, activation epoch механизм, UFIP struct | governance | UFC-033 | ADR-0012; инв. 22 | TODO |
 | UFC-037 | Differential testing wasmi vs wasmtime; fuzz vm/gas; regtest e2e tx→block→state→receipt | security | UFC-025..032 | ARCHITECT §3.17 | TODO |
@@ -224,6 +224,32 @@ lowering в `list<u8>` (32 байта LE, дополнительный код д
 lowering, имя пакета и вывод селектора — помечено `TODO(ADR-0007 amendment)`,
 текст `.wit` не валидируется WIT-парсером (честный задел, не полноценная
 поддержка component model).
+
+Сверка P1-08 (нового UFC ID не вводит): `ufc-core/src/tx_types.rs` фиксирует
+типизированную нагрузку всех 6 tx-типов (`TxPayload`) и канонический кодек
+`encode_tx_payload`/`decode_tx_payload` поверх оболочки `Transaction` P0-03
+(оболочка и golden `serialization.json` не изменены); `signed_bytes` исключает
+поле подписи, `receipt_hash = blake3(encode_receipt)` защищает иммутабельность
+receipt; `consensus_rules::check_tx_shape` проверяет `chain_id`, тег, длины,
+нулевые суммы, 24 КБ кода и min stake. В `ufc-node/src/executor.rs` добавлен
+`RegtestExecutor`: sequential single-validator поверх `State` и `WasmExecutor`
+(новая зависимость `ufc-node → ufc-vm-wasm`, §9.1 без циклов), проверка
+secp256k1-подписи через `ufc-wallet`, in-memory `txid → Receipt`, реестр
+`code_hash → code` и регтест-батч blob'ов; `apply_transaction` порождает
+`Block{ops, receipts, state_root}` с `old/new` для `unapply_last`. Golden:
+`ufc-core/tests/golden/tx_types.json` (6 кодировок + txid),
+`ufc-core/tests/golden/receipts.json` (3 receipt + hash); тесты
+`ufc-core/tests/tx_types.rs` (9, proptest 512 cases) и
+`ufc-node/tests/tx_execution.rs` (6: каждый тип happy path + битая подпись,
+replay nonce, недостаточно баланса, code/blob сверх лимита, stake > баланса).
+Честные переносы (инвариант #29): DA-механизм и data-fee market для blob —
+Stage 8 (`UFC-131`, ADR-0004; executor только валидирует размер и сохраняет
+данные); delegation/slashing/экономика стейкинга — Stage 6 (`UFC-103`,
+ADR-0018; реализован ровно реестр locked-сумм в слоте SMT); RocksDB для
+receipts — Stage 4. Производные параметры, не зафиксированные ADR (отображение
+адреса в ключ SMT через `blake3`, адрес контракта `blake3(sender || nonce)`,
+дополнение storage-слота до 32 байт, decimals для min stake 1000 UFC) —
+константы с `TODO(ADR-xxxx amendment)` (правило 10 P1-00).
 
 ---
 

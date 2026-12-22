@@ -79,6 +79,20 @@ pub enum SerializeError {
         /// Число лишних байт.
         len: usize,
     },
+    /// Тег полезной нагрузки не совпал с `tx_type` конверта (инвариант #2).
+    #[error("payload type mismatch: envelope {envelope}, payload {payload}")]
+    PayloadTypeMismatch {
+        /// Тип из конверта транзакции.
+        envelope: u8,
+        /// Тип из канонических байт полезной нагрузки.
+        payload: u8,
+    },
+    /// Неизвестный тег полезной нагрузки.
+    #[error("invalid tx payload tag: {tag}")]
+    InvalidTxType {
+        /// Найденный тег.
+        tag: u8,
+    },
 }
 
 /// Минимальная транзакция Stage 0 (поля по ARCHITECT §3.1, инвариант #2).
@@ -125,49 +139,53 @@ pub struct Genesis {
 }
 
 #[derive(Default)]
-struct Writer {
-    out: Vec<u8>,
+pub(crate) struct Writer {
+    pub(crate) out: Vec<u8>,
 }
 
 impl Writer {
-    fn u8(&mut self, value: u8) {
+    pub(crate) fn u8(&mut self, value: u8) {
         self.out.push(value);
     }
 
-    fn u16(&mut self, value: u16) {
+    pub(crate) fn u16(&mut self, value: u16) {
         self.out.extend_from_slice(&value.to_le_bytes());
     }
 
-    fn u32(&mut self, value: u32) {
+    pub(crate) fn u32(&mut self, value: u32) {
         self.out.extend_from_slice(&value.to_le_bytes());
     }
 
-    fn u64(&mut self, value: u64) {
+    pub(crate) fn u64(&mut self, value: u64) {
         self.out.extend_from_slice(&value.to_le_bytes());
     }
 
-    fn u128(&mut self, value: u128) {
+    pub(crate) fn u128(&mut self, value: u128) {
         self.out.extend_from_slice(&value.to_le_bytes());
     }
 
-    fn bytes(&mut self, value: &[u8]) {
+    pub(crate) fn bytes(&mut self, value: &[u8]) {
         let len = u32::try_from(value.len()).unwrap_or(u32::MAX);
         self.u32(len);
         self.out.extend_from_slice(value);
     }
 }
 
-struct Reader<'a> {
-    bytes: &'a [u8],
-    pos: usize,
+pub(crate) struct Reader<'a> {
+    pub(crate) bytes: &'a [u8],
+    pub(crate) pos: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
+    pub(crate) fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    fn take(&mut self, n: usize, field: &'static str) -> Result<&'a [u8], SerializeError> {
+    pub(crate) fn take(
+        &mut self,
+        n: usize,
+        field: &'static str,
+    ) -> Result<&'a [u8], SerializeError> {
         let got = self.bytes.len().saturating_sub(self.pos);
         if n > got {
             return Err(SerializeError::UnexpectedEof {
@@ -181,35 +199,39 @@ impl<'a> Reader<'a> {
         Ok(&self.bytes[start..start + n])
     }
 
-    fn u8(&mut self, field: &'static str) -> Result<u8, SerializeError> {
+    pub(crate) fn u8(&mut self, field: &'static str) -> Result<u8, SerializeError> {
         Ok(self.take(1, field)?[0])
     }
 
-    fn u16(&mut self, field: &'static str) -> Result<u16, SerializeError> {
+    pub(crate) fn u16(&mut self, field: &'static str) -> Result<u16, SerializeError> {
         let mut buf = [0u8; 2];
         buf.copy_from_slice(self.take(2, field)?);
         Ok(u16::from_le_bytes(buf))
     }
 
-    fn u32(&mut self, field: &'static str) -> Result<u32, SerializeError> {
+    pub(crate) fn u32(&mut self, field: &'static str) -> Result<u32, SerializeError> {
         let mut buf = [0u8; 4];
         buf.copy_from_slice(self.take(4, field)?);
         Ok(u32::from_le_bytes(buf))
     }
 
-    fn u64(&mut self, field: &'static str) -> Result<u64, SerializeError> {
+    pub(crate) fn u64(&mut self, field: &'static str) -> Result<u64, SerializeError> {
         let mut buf = [0u8; 8];
         buf.copy_from_slice(self.take(8, field)?);
         Ok(u64::from_le_bytes(buf))
     }
 
-    fn u128(&mut self, field: &'static str) -> Result<u128, SerializeError> {
+    pub(crate) fn u128(&mut self, field: &'static str) -> Result<u128, SerializeError> {
         let mut buf = [0u8; 16];
         buf.copy_from_slice(self.take(16, field)?);
         Ok(u128::from_le_bytes(buf))
     }
 
-    fn len_prefixed(&mut self, max: usize, field: &'static str) -> Result<Vec<u8>, SerializeError> {
+    pub(crate) fn len_prefixed(
+        &mut self,
+        max: usize,
+        field: &'static str,
+    ) -> Result<Vec<u8>, SerializeError> {
         let len = usize::try_from(self.u32("length")?).unwrap_or(usize::MAX);
         if len > max {
             return Err(SerializeError::LimitExceeded { field, len, max });
@@ -237,7 +259,7 @@ impl<'a> Reader<'a> {
         self.take(len, "node.bytes")
     }
 
-    fn finish(self) -> Result<(), SerializeError> {
+    pub(crate) fn finish(self) -> Result<(), SerializeError> {
         let len = self.bytes.len().saturating_sub(self.pos);
         if len > 0 {
             Err(SerializeError::TrailingBytes { len })
@@ -247,7 +269,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-fn check_version(found: u16) -> Result<(), SerializeError> {
+pub(crate) fn check_version(found: u16) -> Result<(), SerializeError> {
     if found == FORMAT_VERSION {
         Ok(())
     } else {
@@ -349,6 +371,14 @@ pub fn txid(canonical_bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(canonical_bytes).as_bytes()
 }
 
+/// Канонические байты, которые подписываются EOA (инвариант #11): конверт
+/// транзакции с пустым полем подписи. Подпись не подписывает саму себя.
+pub fn signed_bytes(tx: &Transaction) -> Vec<u8> {
+    let mut unsigned = tx.clone();
+    unsigned.signature.clear();
+    encode_transaction(&unsigned)
+}
+
 /// `genesis_hash = blake3(canonical_bytes)` (инвариант #10).
 pub fn genesis_hash(canonical_bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(canonical_bytes).as_bytes()
@@ -393,7 +423,10 @@ pub enum NodeWire {
     },
 }
 
-fn array32(reader: &mut Reader<'_>, field: &'static str) -> Result<[u8; 32], SerializeError> {
+pub(crate) fn array32(
+    reader: &mut Reader<'_>,
+    field: &'static str,
+) -> Result<[u8; 32], SerializeError> {
     let bytes = reader.take(32, field)?;
     let mut out = [0u8; 32];
     out.copy_from_slice(bytes);
@@ -557,6 +590,13 @@ pub fn encode_receipt(receipt: &Receipt) -> Vec<u8> {
         writer.bytes(log);
     }
     writer.out
+}
+
+/// `receipt_hash = blake3(канонические байты receipt)` (инвариант #13).
+/// Используется как доказательство иммутабельности: receipt создаётся один раз
+/// и никогда не мутирует.
+pub fn receipt_hash(receipt: &Receipt) -> [u8; 32] {
+    txid(&encode_receipt(receipt))
 }
 
 /// Декодирует receipt; неполный вход и лимиты → типизированная ошибка.

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "receipts": [
+    {
+      "name": "success",
+      "hex": "010001393000000000000002000000090000006576656e742d6f6e6502000000dead",
+      "hash_hex": "3066776306aa7ac129f5f4aa2c002ab021815017f70bf46a8b59be6c3e107b29"
+    },
+    {
+      "name": "failure",
+      "hex": "010000070000000000000000000000",
+      "hash_hex": "864206fb3a6b7df8bc82d75feccfb2b58cc3a3b176c5ce2fd28624642a80acb9"
+    },
+    {
+      "name": "empty_success",
+      "hex": "010001000000000000000000000000",
+      "hash_hex": "9e9b3d8960aebf346b4b9b09c1855c3fda28e6286a78e2201d174af6cdf674be"
+    }
+  ]
+}

@@ -12,6 +12,7 @@ pub mod error;
 pub mod event;
 pub mod serialize;
 pub mod state;
+pub mod tx_types;
 pub mod vm_traits;
 pub mod witness;
 
