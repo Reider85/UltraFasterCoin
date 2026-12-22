@@ -155,7 +155,9 @@ fn abi_call_roundtrips_through_fixture_contract() {
 fn wit_generation_is_byte_stable() {
     let fixture = fixture();
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/abi.wit");
-    let golden = fs::read_to_string(path).expect("golden WIT must be readable");
+    let golden = fs::read_to_string(path)
+        .expect("golden WIT must be readable")
+        .replace("\r\n", "\n");
     assert_eq!(generate_wit(&fixture.abi).unwrap(), golden);
 }
 
