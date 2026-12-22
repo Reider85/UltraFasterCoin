@@ -7,10 +7,11 @@ use std::fs;
 
 use serde::Deserialize;
 use ufc_core::{
+    economics::BLOCK_GAS_LIMIT,
     serialize::RECEIPT_STATUS_SUCCESS,
     vm_traits::{
         BlockContext, CallRequest, ExecutionParams, Executor, Host, HostError, Log,
-        BLOCK_GAS_LIMIT_PLACEHOLDER, ROUND_PLACEHOLDER,
+        ROUND_PLACEHOLDER,
     },
 };
 use ufc_vm_wasm::precompiles::{
@@ -97,7 +98,7 @@ impl PrecompileHost {
             block: BlockContext {
                 chain_id: 3,
                 round: ROUND_PLACEHOLDER,
-                block_gas_limit: BLOCK_GAS_LIMIT_PLACEHOLDER,
+                block_gas_limit: BLOCK_GAS_LIMIT,
                 sender: [0xaa; 32],
             },
             logs: Vec::new(),

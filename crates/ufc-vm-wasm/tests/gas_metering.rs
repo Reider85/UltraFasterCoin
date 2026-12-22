@@ -9,10 +9,11 @@ use std::fs;
 use proptest::prelude::*;
 use serde::Deserialize;
 use ufc_core::{
+    economics::BLOCK_GAS_LIMIT,
     serialize::RECEIPT_STATUS_SUCCESS,
     vm_traits::{
         BlockContext, CallKind, CallOutcome, CallRequest, ExecutionOutcome, ExecutionParams,
-        Executor, Host, HostError, Log, VmError, BLOCK_GAS_LIMIT_PLACEHOLDER, ROUND_PLACEHOLDER,
+        Executor, Host, HostError, Log, VmError, ROUND_PLACEHOLDER,
     },
 };
 use ufc_vm_wasm::gas::{fuel_to_gas, gas_to_fuel, FUEL_PER_GAS};
@@ -83,7 +84,7 @@ impl<'a> GasHost<'a> {
             block: BlockContext {
                 chain_id: 3,
                 round: ROUND_PLACEHOLDER,
-                block_gas_limit: BLOCK_GAS_LIMIT_PLACEHOLDER,
+                block_gas_limit: BLOCK_GAS_LIMIT,
                 sender: [0xaa; 32],
             },
             storage: HashMap::new(),

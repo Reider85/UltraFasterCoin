@@ -7,10 +7,11 @@ use std::collections::HashMap;
 
 use tiny_keccak::{Hasher, Keccak};
 use ufc_core::{
+    economics::BLOCK_GAS_LIMIT,
     serialize::{MAX_CODE_LEN, RECEIPT_STATUS_FAILURE, RECEIPT_STATUS_SUCCESS},
     vm_traits::{
         BlockContext, CallKind, CallOutcome, CallRequest, ExecutionOutcome, ExecutionParams,
-        Executor, Host, HostError, Log, VmError, BLOCK_GAS_LIMIT_PLACEHOLDER, ROUND_PLACEHOLDER,
+        Executor, Host, HostError, Log, VmError, ROUND_PLACEHOLDER,
     },
 };
 use ufc_vm_wasm::WasmExecutor;
@@ -60,7 +61,7 @@ impl<'a> TestHost<'a> {
             block: BlockContext {
                 chain_id: 3,
                 round: ROUND_PLACEHOLDER,
-                block_gas_limit: BLOCK_GAS_LIMIT_PLACEHOLDER,
+                block_gas_limit: BLOCK_GAS_LIMIT,
                 sender: [0xaa; 32],
             },
             logs: Vec::new(),
@@ -319,7 +320,7 @@ fn block_context_exposes_chain_id_round_limit_and_sender() {
     );
     assert_eq!(
         u64::from_le_bytes(bytes[10..18].try_into().unwrap()),
-        BLOCK_GAS_LIMIT_PLACEHOLDER
+        BLOCK_GAS_LIMIT
     );
     assert_eq!(&bytes[18..50], &[0xaa; 32]);
 }

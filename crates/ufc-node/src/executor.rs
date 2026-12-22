@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 use ufc_core::consensus_rules::{check_replay, check_tx_shape, ChainId, RulesError};
+use ufc_core::economics::{check_block_gas, EconomicsError, BLOCK_GAS_LIMIT};
 use ufc_core::serialize::{
     encode_transaction, signed_bytes, txid, AccountWire, Genesis, Receipt, SerializeError,
     Transaction, FORMAT_VERSION, MAX_CODE_LEN, RECEIPT_STATUS_FAILURE, RECEIPT_STATUS_SUCCESS,
@@ -19,13 +20,16 @@ use ufc_core::state::{
 use ufc_core::tx_types::{account_key, TxPayload, STAKE_SLOT_KEY};
 use ufc_core::vm_traits::{
     BlockContext, CallKind, CallOutcome, CallRequest, ExecutionParams, Executor, Host, HostError,
-    Log, VmError, BLOCK_GAS_LIMIT_PLACEHOLDER, ROUND_PLACEHOLDER,
+    Log, VmError, ROUND_PLACEHOLDER,
 };
 use ufc_vm_wasm::WasmExecutor;
 
 /// Типизированные ошибки executor'а (никогда не panic).
 #[derive(Debug, Error)]
 pub enum ExecutorError {
+    /// Ошибки экономики контура (fixed block gas limit, фаза 0).
+    #[error("economics: {0}")]
+    Economics(#[from] EconomicsError),
     /// Ошибка правил консенсуса / валидации транзакции.
     #[error("rules: {0}")]
     Rules(#[from] RulesError),
@@ -454,6 +458,7 @@ impl RegtestExecutor {
                 input,
                 gas_limit,
             } => {
+                check_block_gas(gas_limit)?;
                 let contract_account = self
                     .state
                     .account(&contract)
@@ -466,7 +471,7 @@ impl RegtestExecutor {
                 let block = BlockContext {
                     chain_id: tx.chain_id,
                     round: self.round,
-                    block_gas_limit: BLOCK_GAS_LIMIT_PLACEHOLDER,
+                    block_gas_limit: BLOCK_GAS_LIMIT,
                     sender,
                 };
                 let params = ExecutionParams {

@@ -11,10 +11,6 @@
 
 use thiserror::Error;
 
-/// TODO(ADR-0014 amendment / ADR-0019): предел gas блока; P1-09 зафиксирует
-/// значение в `ufc-core/economics.rs` и уберёт placeholder.
-pub const BLOCK_GAS_LIMIT_PLACEHOLDER: u64 = 0;
-
 /// TODO(ADR-0001): номер раунда — концепция DAG (Stage 2+); в regtest Stage 1
 /// контракт видит явно помеченный placeholder.
 pub const ROUND_PLACEHOLDER: u64 = 0;
@@ -29,7 +25,7 @@ pub struct BlockContext {
     pub chain_id: u16,
     /// Номер раунда (placeholder до Stage 2).
     pub round: u64,
-    /// Предел gas блока (placeholder до P1-09/ADR-0019).
+    /// Предел gas блока (`ufc_core::economics::BLOCK_GAS_LIMIT`, P1-09).
     pub block_gas_limit: u64,
     /// Отправитель транзакции (сырые 32 байта).
     pub sender: [u8; 32],

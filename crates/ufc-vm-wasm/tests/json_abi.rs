@@ -7,10 +7,11 @@ use serde::Deserialize;
 use std::fs;
 use ufc_core::{
     abi_codec::AbiValue,
+    economics::BLOCK_GAS_LIMIT,
     serialize::RECEIPT_STATUS_SUCCESS,
     vm_traits::{
         BlockContext, CallOutcome, CallRequest, ExecutionParams, Executor, Host, HostError, Log,
-        BLOCK_GAS_LIMIT_PLACEHOLDER, ROUND_PLACEHOLDER,
+        ROUND_PLACEHOLDER,
     },
 };
 use ufc_vm_wasm::{
@@ -132,7 +133,7 @@ fn abi_call_roundtrips_through_fixture_contract() {
         block: BlockContext {
             chain_id: 3,
             round: ROUND_PLACEHOLDER,
-            block_gas_limit: BLOCK_GAS_LIMIT_PLACEHOLDER,
+            block_gas_limit: BLOCK_GAS_LIMIT,
             sender: [0xaa; 32],
         },
     };

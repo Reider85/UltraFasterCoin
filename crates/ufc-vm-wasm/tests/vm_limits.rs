@@ -7,9 +7,10 @@ use std::collections::HashMap;
 use std::fs;
 
 use serde::Deserialize;
+use ufc_core::economics::BLOCK_GAS_LIMIT;
 use ufc_core::vm_traits::{
     BlockContext, CallOutcome, CallRequest, ExecutionParams, Executor, Host, HostError, Log,
-    VmError, BLOCK_GAS_LIMIT_PLACEHOLDER, ROUND_PLACEHOLDER,
+    VmError, ROUND_PLACEHOLDER,
 };
 use ufc_vm_wasm::limits::{
     add_storage_bytes, eip150_gas_limit, next_depth, EIP150_GAS_DIVISOR, MAX_CALL_DEPTH,
@@ -74,7 +75,7 @@ impl<'a> LimitsHost<'a> {
             block: BlockContext {
                 chain_id: 3,
                 round: ROUND_PLACEHOLDER,
-                block_gas_limit: BLOCK_GAS_LIMIT_PLACEHOLDER,
+                block_gas_limit: BLOCK_GAS_LIMIT,
                 sender: [0xaa; 32],
             },
             storage: HashMap::new(),

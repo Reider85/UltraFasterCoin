@@ -8,8 +8,10 @@
 
 pub mod abi_codec;
 pub mod consensus_rules;
+pub mod economics;
 pub mod error;
 pub mod event;
+pub mod governance;
 pub mod serialize;
 pub mod state;
 pub mod tx_types;

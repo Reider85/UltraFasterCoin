@@ -78,8 +78,10 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
   повторный вход разрешён) — TODO(ADR-0007 amendment); golden
   `tests/golden/vm_limits.json`. Учёт storage — по байтам кадра; полный
   per-contract учёт появится со Stage 4 (RocksDB).
-- `BLOCK_GAS_LIMIT_PLACEHOLDER` = 0 — TODO(ADR-0014/0019), P1-09 зафиксирует
-  значение в `ufc-core/economics.rs`; P1-05 метрит от `ExecutionParams.gas_limit`.
+- `BLOCK_GAS_LIMIT` = 30_000_000 в `ufc-core/economics.rs` — TODO(ADR-0019
+  amendment), provisional (1 fuel = 1 gas, ADR-0014); инвариант #12 в контуре,
+  `block_context` отдаёт реальный предел; P1-05 метрит от
+  `ExecutionParams.gas_limit`.
 - `FUEL_PER_GAS` = 1 и веса host-функций (`gas_weights.rs`, версия 1) —
   TODO(ADR-0014 amendment), provisional, защищены golden `tests/golden/gas.json`.
 - `ROUND_PLACEHOLDER` = 0 — TODO(ADR-0001), round — концепция DAG Stage 2+.

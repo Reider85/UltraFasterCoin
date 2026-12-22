@@ -28,7 +28,7 @@ Strangecoin»).
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
 | Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
-| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 13 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 15 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 1 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 1 |
 | Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 2 |
@@ -39,7 +39,7 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **53** |
+| **Всего** | UFC-001..177 | **177** | **55** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -51,8 +51,8 @@ UFC-177 — `DONE (P0-14)`. UFC-095..098 остаются `TODO` (Stage 5).
 
 В счётчиках Stage 1–9 и сквозных треков учтены фактически закрытые задачи
 (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..034`, P1-01..P1-08), даже если остальные кодовые задачи стадий ещё
-`TODO`; всего `DONE` — 53/177.
+`UFC-025..036`, P1-01..P1-09), даже если остальные кодовые задачи стадий ещё
+`TODO`; всего `DONE` — 55/177.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -136,8 +136,8 @@ Preconditions: Stage 0 закрыт.
 | UFC-032 | JSON ABI (+ задел на WIT) | vm | UFC-028 | ARCHITECT §3.2 | DONE (P1-07) |
 | UFC-033 | Tx-типы: `transfer` / `create` / `call` / `blob` (DA-заготовка) / `stake_deposit` / `stake_withdraw` | core | UFC-025 | ADR-0004/0018 (заготовки) | DONE (P1-08) |
 | UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | DONE (P1-08) |
-| UFC-035 | `ufc-core/economics.rs`: fixed block gas limit, `min_relay_fee` (фаза 0), `block_reward_at_epoch` | economics | UFC-033 | ADR-0019 (контур) | TODO |
-| UFC-036 | `ufc-core/governance.rs`: `consensus_version`, activation epoch механизм, UFIP struct | governance | UFC-033 | ADR-0012; инв. 22 | TODO |
+| UFC-035 | `ufc-core/economics.rs`: fixed block gas limit, `min_relay_fee` (фаза 0), `block_reward_at_epoch` | economics | UFC-033 | ADR-0019 (контур) | DONE (P1-09) |
+| UFC-036 | `ufc-core/governance.rs`: `consensus_version`, activation epoch механизм, UFIP struct | governance | UFC-033 | ADR-0012; инв. 22 | DONE (P1-09) |
 | UFC-037 | Differential testing wasmi vs wasmtime; fuzz vm/gas; regtest e2e tx→block→state→receipt | security | UFC-025..032 | ARCHITECT §3.17 | TODO |
 
 DoD Stage 1: single-node regtest полный цикл; deploy/call контрактов; witness
@@ -250,6 +250,30 @@ receipts — Stage 4. Производные параметры, не зафик
 адреса в ключ SMT через `blake3`, адрес контракта `blake3(sender || nonce)`,
 дополнение storage-слота до 32 байт, decimals для min stake 1000 UFC) —
 константы с `TODO(ADR-xxxx amendment)` (правило 10 P1-00).
+
+Сверка P1-09 (нового UFC ID не вводит): `ufc-core/src/economics.rs` фиксирует
+контур фазы 0 (ADR-0019) — `BLOCK_GAS_LIMIT = 30_000_000`, `MIN_RELAY_FEE = 1`,
+`EPOCHS_PER_YEAR = 365` (все с `TODO(ADR-0019 amendment)`), `check_block_gas`
+(инвариант #12 в контуре), `annual_tail_emission` и `block_reward_at_epoch`
+из параметров генезиса: до достижения `pre_mint_cap` предложением награда 0,
+после — `floor(cap * tail_emission_bps / 10_000 / EPOCHS_PER_YEAR)` (fixture:
+1_000_000_000 × 60 bps / 365 = 16_438 за эпоху), checked-арифметика без паник.
+`ufc-core/src/governance.rs` (ADR-0012, инвариант #22): `INITIAL_CONSENSUS_VERSION
+= 1`, `Ufip { id, hash, activation_epoch, description }`, `BlockVersion`,
+`consensus_version_at_epoch`, `valid_version_for_epoch` (версия меняется только
+на границе activation epoch, блок отвергает чужую версию); константы signaling
+из ADR-0020 (`7500 bps`, `2 эпохи`), `on_chain_signaling` — честная typed-заглушка
+`Error::NotImplemented { issue: "UFC-108" }`. `BLOCK_GAS_LIMIT_PLACEHOLDER`
+удалён из `vm_traits.rs`: реальный `BLOCK_GAS_LIMIT` подключён в
+`ufc-node/src/executor.rs` (`block_context`, `check_block_gas`) и в тесты
+`ufc-vm-wasm`. Интеграционные тесты `ufc-core/tests/economics.rs` (4: против
+`config/genesis.json` + `EXPECTED_GENESIS_HASH`, граница активации cap-1/cap,
+overflow) и `ufc-core/tests/governance.rs` (6, включая proptest монотонности и
+изменения версии только на границе эпохи). Честные переносы (инвариант #29):
+полная экономика (EIP-1559-аналог per shard, multidim fees, стейкинг/slashing,
+распределение награды внутри эпохи) — Stage 6 (`UFC-103..107`, ADR-0018/0019);
+on-chain signaling (BLS-аттестации, 75% за 2 эпохи) — Stage 6 (`UFC-108`,
+ADR-0020).
 
 ---
 
