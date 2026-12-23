@@ -11,8 +11,8 @@
 //! токенов проверяется WCAG AA тестом `tests/wcag_contrast.rs`.
 //!
 //! SDK-роль по ARCHITECT §9.1: `ufc-ui` зависит от публичных API `ufc-core` и
-//! `ufc-wallet` (wallet-клиент в [`wallet`]), не тянет `ufc-api`. Web-SPA —
-//! на P0-14 (`tools/explorer`).
+//! `ufc-wallet` (wallet-клиент в [`wallet`], offline tx-builder в [`tx_builder`]),
+//! не тянет `ufc-api`. Web-SPA — на P0-14 (`tools/explorer`).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
@@ -21,4 +21,5 @@ pub mod error;
 pub mod i18n;
 pub mod launcher;
 pub mod tokens;
+pub mod tx_builder;
 pub mod wallet;

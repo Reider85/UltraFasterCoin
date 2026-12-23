@@ -39,8 +39,8 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 1 |
-| **Всего** | UFC-001..182 | **182** | **57** |
+| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 2 |
+| **Всего** | UFC-001..182 | **182** | **58** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -49,13 +49,14 @@ UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.m
 UI-фундамент вынесен из Stage 5 в Stage 0 (см. `analytics/prompt-stage0.md` §2):
 UFC-174 — `DONE (P0-11)`; UFC-175 — `DONE (P0-12)`; UFC-176 — `DONE (P0-13)`;
 UFC-177 — `DONE (P0-14)`. UI-клиент вынесен из Stage 5 в Stage 1
-(`analytics/prompt-stage1.md` §2): UFC-178 — `DONE (P1-11)`, UFC-179..182 —
-`TODO` (P1-12..P1-15). UFC-095..098 остаются `TODO` (Stage 5).
+(`analytics/prompt-stage1.md` §2): UFC-178 — `DONE (P1-11)`, UFC-179 —
+`DONE (P1-12)`, UFC-180..182 — `TODO` (P1-13..P1-15). UFC-095..098 остаются
+`TODO` (Stage 5).
 
 В счётчиках Stage 1–9, сквозных треков и UI-клиента учтены фактически закрытые
 задачи (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178`, P1-11), даже если
-остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 57/182.
+`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178..179`, P1-11..P1-12), даже если
+остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 58/182.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -599,7 +600,7 @@ axe-core в headless Chromium на всех роутах в двух темах 
 | ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
 |------|--------|-------|--------------|---------------------|--------|
 | UFC-178 | UI: wallet-клиент на реальных примитивах `ufc-wallet`/`ufc-core` (создание/открытие keystore, BIP-39/44 HD, bech32 HRP ufc1/tufc1/rufc1, изоляция AgentKeystore, honest unavailable) | ui | UFC-176 | ADR-0013; инв. 15/24/29 | DONE (P1-11) |
-| UFC-179 | UI: offline tx-builder (сборка, подпись, verify, экспорт/импорт канонических байтов, replay-предупреждение) | ui | UFC-178, UFC-033 | Инв. 2/11; ADR-0013 | TODO |
+| UFC-179 | UI: offline tx-builder (сборка, подпись, verify, экспорт/импорт канонических байтов, replay-предупреждение) | ui | UFC-178, UFC-033 | Инв. 2/11; ADR-0013 | DONE (P1-12) |
 | UFC-180 | UI: embedded regtest-режим (`ufc-node` in-process, receipt/балансы, rounds/certs — honest unavailable) | ui | UFC-179, UFC-037 | ADR-0013; инв. 29 | TODO |
 | UFC-181 | UI: web-SPA tx-inspector (канонический декодер, golden-паритет Rust ↔ TS) | ui | UFC-033, UFC-177 | Инв. 11/29; ADR-0013 | TODO |
 | UFC-182 | UI: UX/a11y/i18n доводка клиента + скриншоты | ui | UFC-178..181 | Инв. 28/29; ADR-0013 | TODO |
@@ -628,6 +629,30 @@ BIP-39 фразы и явным подтверждением сохранени�
 launcher_ui,i18n_parity,wcag_contrast,launcher_screenshots}` — green. Честные
 переносы (инв. #29): балансы/история и подача tx → P1-13/Stage 2+ (сети и API
 на Stage 1 нет); прямая зависимость `ufc-node` → P1-13.
+
+Сверка P1-12 (нового UFC ID сверх UFC-179 не вводится): в `ufc-ui` добавлен
+`src/tx_builder.rs` и 6-й пункт навигации `Screen::NewTransaction` (расширены
+`Screen::ALL`, фокус Tab/Shift+Tab/Enter и `content_keys`; `chain_id` берётся из
+выбранной сети, не редактируется). Формы: transfer, stake_deposit,
+stake_withdraw, create (WASM hex), call (32-байтовый ключ контракта SMT +
+вход/gas), blob — честно `unavailable` (`DA — Stage 8`, ADR-0004). Валидация
+ДО подписи: HRP bech32 выбранной сети, нулевая сумма, min stake, code ≤ 24 КБ,
+gas > 0, nonce назад/повтор → `TxBuildError` с i18n-ключом; replay по
+локальному счётчику (`used_nonces`, `next_nonce_hint`) визуализирован (инв. #2).
+Подпись secp256k1 на канонических байтах (`ufc-core/serialize`) через
+`ufc-wallet` после разблокировки keystore паролем (`decrypt_agent_mnemonic` +
+`derive_secret`, `Zeroizing<[u8; 32]>`, затирание при уходе с экрана; инв. #15),
+display `txid = blake3(canonical)`, `sign → verify` roundtrip, экспорт hex/файл
+канонических байтов и импорт с декодом/сверкой полей (инв. #11). i18n en/ru/zh
+расширен с полным паритетом (codegen `src/i18n.rs` + `web/i18n/*.json`);
+`tests/launcher_ui.rs` добавил `src/tx_builder.rs` в gate на хардкод
+цветов/английских строк, `tests/key_isolation.rs` покрывает новый модуль
+(инв. #24). Golden `tests/golden/tx_builder.json` (keystore, канонические байты
+и `txid` на фиксированных полях, генератор за флагом
+`UFC_GENERATE_TX_GOLDEN=1`) и `tests/tx_builder.rs` (5 тестов: roundtrip,
+ошибки формы/replay, битый импорт, клавиатура/изоляция секретов). Честные
+переносы (инв. #29): автоматический nonce из состояния цепи и подача tx в
+regtest-ноду → P1-13 (UFC-180); DA-механизм blob → Stage 8 (UFC-131).
 
 ---
 

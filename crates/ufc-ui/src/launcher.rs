@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::Error;
 use crate::i18n::{lookup, Key, Locale};
 use crate::tokens;
+use crate::tx_builder::{self, TxBuilderPanel};
 use crate::wallet::{self, FocusSlot, WalletPanel};
 
 /// Тема интерфейса; коды совпадают со значениями в `design/tokens.toml`.
@@ -61,6 +62,8 @@ pub enum Screen {
     Home,
     /// Кошелёк (реальный wallet-клиент на примитивах `ufc-wallet`).
     Wallet,
+    /// Offline-конструктор транзакций (P1-12, UFC-179).
+    NewTransaction,
     /// Панель узла (данных нет — honest stub).
     NodeDashboard,
     /// Активность агента (данных нет — honest stub).
@@ -74,6 +77,7 @@ impl Screen {
     pub const ALL: &[Screen] = &[
         Screen::Home,
         Screen::Wallet,
+        Screen::NewTransaction,
         Screen::NodeDashboard,
         Screen::AgentActivity,
         Screen::Settings,
@@ -84,9 +88,10 @@ impl Screen {
         match self {
             Screen::Home => 0,
             Screen::Wallet => 1,
-            Screen::NodeDashboard => 2,
-            Screen::AgentActivity => 3,
-            Screen::Settings => 4,
+            Screen::NewTransaction => 2,
+            Screen::NodeDashboard => 3,
+            Screen::AgentActivity => 4,
+            Screen::Settings => 5,
         }
     }
 
@@ -95,6 +100,7 @@ impl Screen {
         match self {
             Screen::Home => Key::NavHome,
             Screen::Wallet => Key::NavWallet,
+            Screen::NewTransaction => Key::NavTxBuilder,
             Screen::NodeDashboard => Key::NavDashboard,
             Screen::AgentActivity => Key::NavAgent,
             Screen::Settings => Key::NavSettings,
@@ -106,6 +112,7 @@ impl Screen {
         match self {
             Screen::Home => Key::AppTitle,
             Screen::Wallet => Key::WalletTitle,
+            Screen::NewTransaction => Key::TxTitle,
             Screen::NodeDashboard => Key::DashboardTitle,
             Screen::AgentActivity => Key::AgentTitle,
             Screen::Settings => Key::SettingsTitle,
@@ -149,6 +156,63 @@ impl Screen {
                 Key::WalletErrorInvalidMnemonic,
                 Key::WalletErrorIo,
                 Key::WalletErrorUnsupported,
+                Key::CommonUnavailable,
+                Key::CommonStageNote,
+            ],
+            Screen::NewTransaction => &[
+                Key::TxTitle,
+                Key::TxChainId,
+                Key::TxType,
+                Key::TxTypeTransfer,
+                Key::TxTypeStakeDeposit,
+                Key::TxTypeStakeWithdraw,
+                Key::TxTypeCreate,
+                Key::TxTypeCall,
+                Key::TxTypeBlob,
+                Key::TxAccount,
+                Key::TxRecipient,
+                Key::TxValidator,
+                Key::TxContract,
+                Key::TxAmount,
+                Key::TxNonce,
+                Key::TxNonceNext,
+                Key::TxCode,
+                Key::TxInput,
+                Key::TxGasLimit,
+                Key::TxUnlock,
+                Key::TxSign,
+                Key::TxExport,
+                Key::TxExportFile,
+                Key::TxImport,
+                Key::TxVerify,
+                Key::TxTxid,
+                Key::TxSigned,
+                Key::TxVerified,
+                Key::TxReplayWarning,
+                Key::TxBlobNote,
+                Key::TxNonceStageNote,
+                Key::TxErrorLocked,
+                Key::TxErrorNothingSigned,
+                Key::TxErrorInvalidHex,
+                Key::TxErrorInvalidAccount,
+                Key::TxErrorInvalidContract,
+                Key::TxErrorInvalidAddress,
+                Key::TxErrorAddressNetwork,
+                Key::TxErrorInvalidAmount,
+                Key::TxErrorInvalidNonce,
+                Key::TxErrorNonceReplay,
+                Key::TxErrorZeroAmount,
+                Key::TxErrorCodeTooLarge,
+                Key::TxErrorStakeBelowMin,
+                Key::TxErrorInvalidGas,
+                Key::TxErrorBlobUnavailable,
+                Key::TxErrorCanonical,
+                Key::TxErrorChainId,
+                Key::TxErrorShape,
+                Key::TxErrorImportMismatch,
+                Key::TxErrorIo,
+                Key::WalletPassword,
+                Key::WalletKeystoreOpened,
                 Key::CommonUnavailable,
                 Key::CommonStageNote,
             ],
@@ -287,6 +351,8 @@ pub struct LauncherApp {
     pub config_error: bool,
     /// Клиентский кошелёк (реальные примитивы `ufc-wallet`).
     pub wallet: WalletPanel,
+    /// Offline-конструктор транзакций (P1-12, UFC-179).
+    pub tx_builder: TxBuilderPanel,
 }
 
 impl LauncherApp {
@@ -300,6 +366,7 @@ impl LauncherApp {
             focus,
             config_error: false,
             wallet: WalletPanel::new(wallet::default_keystore_path()),
+            tx_builder: TxBuilderPanel::new(wallet::default_keystore_path()),
         }
     }
 
@@ -314,7 +381,11 @@ impl LauncherApp {
     }
 
     /// Переключает экран и синхронизирует фокус навигации.
+    /// При уходе с экрана транзакций ключ подписи затирается из памяти.
     pub fn set_screen(&mut self, screen: Screen) {
+        if screen != Screen::NewTransaction {
+            self.tx_builder.wipe_secrets();
+        }
         self.screen = screen;
         self.focus = screen.index();
     }
@@ -405,26 +476,40 @@ impl LauncherApp {
 
     /// Отрисовывает интерфейс; используется и окном, и headless-рендером.
     pub fn draw(&mut self, ui: &mut Ui) {
-        let wallet_focus = if self.screen == Screen::Wallet {
-            self.wallet
-                .focus_slot(self.focus.saturating_sub(Screen::ALL.len()))
-        } else {
-            None
+        let nav_len = Screen::ALL.len();
+        let screen_index = self.focus.saturating_sub(nav_len);
+        let text_focused = match self.screen {
+            Screen::Wallet => self.wallet.focus_slot(screen_index).is_some_and(|slot| {
+                matches!(slot, FocusSlot::Password | FocusSlot::ConfirmPassword)
+            }),
+            Screen::NewTransaction => tx_builder::FOCUS_TARGETS
+                .get(screen_index)
+                .copied()
+                .is_some_and(tx_builder::FocusSlot::is_text_input),
+            _ => false,
         };
-        let text_focused = matches!(
-            wallet_focus,
-            Some(FocusSlot::Password | FocusSlot::ConfirmPassword)
-        );
         let (tab, enter) = Self::keyboard_input(ui, !text_focused);
         if tab != 0 {
             self.focus = self.next_focus(tab);
         }
         if enter {
-            if self.focus < Screen::ALL.len() {
+            if self.focus < nav_len {
                 self.set_screen(Screen::ALL[self.focus]);
-            } else if let Some(slot) = self.wallet.focus_slot(self.focus - Screen::ALL.len()) {
+            } else {
                 let locale = self.locale();
-                self.wallet.activate(slot, locale);
+                match self.screen {
+                    Screen::Wallet => {
+                        if let Some(slot) = self.wallet.focus_slot(self.focus - nav_len) {
+                            self.wallet.activate(slot, locale);
+                        }
+                    }
+                    Screen::NewTransaction => {
+                        if let Some(slot) = tx_builder::FOCUS_TARGETS.get(self.focus - nav_len) {
+                            self.tx_builder.activate(*slot, locale);
+                        }
+                    }
+                    _ => {}
+                }
             }
         }
 
@@ -455,17 +540,17 @@ impl LauncherApp {
         });
     }
 
-    /// Перемещает фокус между пунктами навигации и контролами Wallet.
+    /// Перемещает фокус между пунктами навигации и контролами активного экрана.
     fn next_focus(&self, tab: i32) -> usize {
         let nav_len = i32::try_from(Screen::ALL.len()).unwrap_or(0);
-        let wallet_len = if self.screen == Screen::Wallet {
-            i32::try_from(self.wallet.focus_targets().len()).unwrap_or(0)
-        } else {
-            0
+        let active_len = match self.screen {
+            Screen::Wallet => i32::try_from(self.wallet.focus_targets().len()).unwrap_or(0),
+            Screen::NewTransaction => i32::try_from(tx_builder::FOCUS_TARGETS.len()).unwrap_or(0),
+            _ => 0,
         };
-        let total = nav_len + wallet_len;
+        let total = nav_len + active_len;
         let current = i32::try_from(self.focus).unwrap_or(0);
-        let next = if wallet_len == 0 {
+        let next = if active_len == 0 {
             current + tab
         } else if tab > 0 {
             match current {
@@ -529,6 +614,7 @@ impl LauncherApp {
     }
 
     fn render_screen(&mut self, ui: &mut Ui, colors: tokens::ColorTokens) {
+        self.tx_builder.set_network(self.wallet.network);
         match self.screen {
             Screen::Settings => self.render_settings(ui),
             Screen::Wallet => {
@@ -539,6 +625,17 @@ impl LauncherApp {
                 };
                 let locale = self.locale();
                 self.wallet.draw(ui, locale, colors, focused);
+            }
+            Screen::NewTransaction => {
+                let focused = if self.focus >= Screen::ALL.len() {
+                    tx_builder::FOCUS_TARGETS
+                        .get(self.focus - Screen::ALL.len())
+                        .copied()
+                } else {
+                    None
+                };
+                let locale = self.locale();
+                self.tx_builder.draw(ui, locale, colors, focused);
             }
             screen => self.render_unavailable(ui, screen),
         }

@@ -14,6 +14,7 @@ fn launcher_sources() -> Vec<(&'static str, String)> {
     let root = env!("CARGO_MANIFEST_DIR");
     [
         "src/launcher.rs",
+        "src/tx_builder.rs",
         "src/wallet.rs",
         "src/bin/ufc-launcher.rs",
     ]
