@@ -44,6 +44,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NotImplemented`, vitest-тесты и axe-core гейт в CI на всех роутах в двух
   темах (UFC-177).
 
+## [0.2.0] — core + VM + state — 2026-12-23
+
+### Added
+
+- SMT state (P1-01, UFC-025): `ufc-core/state.rs` — 256-битное разреженное
+  дерево с хэшером за трейтом (`Blake3Hasher` по ADR-0008), чистые
+  `apply_block`/`unapply_block`/`root_after`, модель аккаунта
+  `{ nonce, balance, code_hash, storage_root }` и контрактный storage как
+  отдельное sparse-поддерево; детерминизм и roundtrip защищены proptest.
+- Witness v2 + stateless verify (P1-02, UFC-026/027):
+  `ufc-core/witness.rs` — компактный multi-proof `prove_storage`/
+  `verify_storage_proof`, code preimages (`blake3(code) == code_hash`),
+  `build_witness`/`verify_block_stateless`; версионированный канонический
+  формат с golden-векторами и light-client-тестом на регтест-блоке.
+- WASM VM (P1-03, UFC-028): крейт `ufc-vm-wasm` (зависит только от `ufc-core`
+  и audited crypto), `wasmi`-рантайм с зафиксированной политикой
+  детерминизма, трейты `Host`/`Executor` в `ufc-core/vm_traits.rs`, 12 host
+  functions Stage 1, read-only `staticcall`, storage-контекст
+  `delegatecall`, откат эффектов при revert, fixture-контракты `.wat`.
+- Precompiles (P1-04, UFC-029): `ufc-vm-wasm/precompiles.rs` — ecrecover,
+  sha256, keccak, blake3, bls_aggregate (агрегация и верификация),
+  modexp по адресам `0x01..0x06`; вызов из WASM через `ufc.precompile_call`,
+  golden-векторы на валидные/невалидные входы, provisional gas-веса с
+  пометкой `TODO(ADR-0014/0015 amendment)`.
+- Gas metering (P1-05, UFC-030): `ufc-vm-wasm/gas.rs` и `gas_weights.rs` —
+  instruction counting через wasmi fuel, версионированная таблица весов
+  host-функций, списание до операции, типизированный `VmError::OutOfGas` с
+  полным revert кадра, реальный `gas_left`, передача остатка gas во
+  вложенные вызовы; golden `gas.json` и proptest детерминизма `gas_used`.
+- VM limits + reentrancy guard (P1-06, UFC-031): `ufc-vm-wasm/limits.rs` —
+  код 24 КБ, storage 1 МиБ на контракт, глубина вызовов 1024, EIP-150-стиль
+  gas-limited reentrancy, checked-арифметика и типизированные ошибки
+  `CodeTooLarge`/`StorageLimitExceeded`/`DepthLimitExceeded`.
+- JSON ABI (P1-07, UFC-032): `ufc-core/abi_codec.rs` — каноническая упаковка
+  аргументов вызова; `ufc-vm-wasm/json_abi.rs` — serde-схема ABI,
+  селекторы, события, сверка с кодеком; частичная генерация `.wit`
+  (`ufc-vm-wasm/wit.rs`, `TODO(ADR-0007 amendment)`). Golden-векторы
+  `abi.json`/`abi.wit` и roundtrip через fixture-контракт.
+- Tx-типы + Receipts (P1-08, UFC-033/034): `ufc-core/tx_types.rs` —
+  `transfer`/`create`/`call`/`blob`/`stake_deposit`/`stake_withdraw` с
+  каноническими байтами и валидацией; `Receipt { gas_used, logs, status }`
+  с `receipt_hash` и гарантией иммутабельности; `RegtestExecutor` в
+  `ufc-node/src/executor.rs` (последовательное исполнение, in-memory
+  `txid → receipt`, реестр кодов и стейка). DA-механизм blob и экономика
+  стейкинга — Stage 8/6 (честные переносы).
+- Economics + Governance контуры (P1-09, UFC-035/036):
+  `ufc-core/economics.rs` — `BLOCK_GAS_LIMIT`, `MIN_RELAY_FEE`,
+  `check_block_gas`, `block_reward_at_epoch` из параметров генезиса;
+  `ufc-core/governance.rs` — `consensus_version`, `Ufip`, activation epoch,
+  typed-stub `on_chain_signaling` (`UFC-108`).
+- Differential testing и fuzz (P1-10, UFC-037): `tests/differential.rs`
+  (`wasmtime` только в dev-зависимостях) сверяет status, storage-эффекты и
+  логи на корпусе fixture-контрактов P1-03..P1-07; новые cargo-fuzz-таргеты
+  `vm_host_functions`, `gas_metering`, `abi_codec` при сохранении
+  `serialize_roundtrip`/`framing_decode`.
+- Single-node regtest e2e (P1-10, UFC-037):
+  `ufc-node/tests/stage1_regtest.rs` — genesis → funded account → transfer →
+  create → call → receipt → state root → `verify_block_stateless` →
+  `unapply` → `apply` roundtrip, полностью in-process.
+
 ## [0.1.0] — foundation — 2026-12-13
 
 ### Added

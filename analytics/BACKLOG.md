@@ -28,7 +28,7 @@ Strangecoin»).
 | Стадия | Диапазон ID | Задач | DONE |
 |--------|-------------|-------|------|
 | Stage 0 — Фундамент | UFC-001..020 | 20 | 18 |
-| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 15 |
+| Stage 1 — Ядро + WASM VM + SMT state | UFC-021..037 | 17 | 17 |
 | Stage 2 — DAG-mempool (Narwhal) | UFC-038..051 | 14 | 1 |
 | Stage 3 — BFT-ordering (Bullshark) + devnet | UFC-052..063 | 12 | 1 |
 | Stage 4 — Storage, sync, indexer-база | UFC-064..075 | 12 | 2 |
@@ -39,7 +39,7 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **55** |
+| **Всего** | UFC-001..177 | **177** | **56** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -52,7 +52,7 @@ UFC-177 — `DONE (P0-14)`. UFC-095..098 остаются `TODO` (Stage 5).
 В счётчиках Stage 1–9 и сквозных треков учтены фактически закрытые задачи
 (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
 `UFC-025..036`, P1-01..P1-09), даже если остальные кодовые задачи стадий ещё
-`TODO`; всего `DONE` — 55/177.
+`TODO`; всего `DONE` — 56/177.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -138,7 +138,7 @@ Preconditions: Stage 0 закрыт.
 | UFC-034 | Receipts: `Receipt { gas_used, logs, status }`, неизменность | state | UFC-025 | Инв. 13 | DONE (P1-08) |
 | UFC-035 | `ufc-core/economics.rs`: fixed block gas limit, `min_relay_fee` (фаза 0), `block_reward_at_epoch` | economics | UFC-033 | ADR-0019 (контур) | DONE (P1-09) |
 | UFC-036 | `ufc-core/governance.rs`: `consensus_version`, activation epoch механизм, UFIP struct | governance | UFC-033 | ADR-0012; инв. 22 | DONE (P1-09) |
-| UFC-037 | Differential testing wasmi vs wasmtime; fuzz vm/gas; regtest e2e tx→block→state→receipt | security | UFC-025..032 | ARCHITECT §3.17 | TODO |
+| UFC-037 | Differential testing wasmi vs wasmtime; fuzz vm/gas; regtest e2e tx→block→state→receipt | security | UFC-025..032 | ARCHITECT §3.17 | DONE (P1-10) |
 
 DoD Stage 1: single-node regtest полный цикл; deploy/call контрактов; witness
 verify проходит; fuzzing 0 crashes за 7 дней; changelog `0.2.0 — core + VM +
@@ -274,6 +274,39 @@ overflow) и `ufc-core/tests/governance.rs` (6, включая proptest моно
 распределение награды внутри эпохи) — Stage 6 (`UFC-103..107`, ADR-0018/0019);
 on-chain signaling (BLS-аттестации, 75% за 2 эпохи) — Stage 6 (`UFC-108`,
 ADR-0020).
+
+Сверка P1-10 (нового UFC ID не вводит): `ufc-vm-wasm/tests/differential.rs`
+прогоняет единый корпус и последовательность вызовов на `WasmExecutor`
+(wasmi) и `WasmtimeExecutor` (test-only `wasmtime = 50.0.5` в
+`[dev-dependencies]`, прод-зависимости не изменены). Сравниваются status,
+storage-эффекты, логи и класс типизированной ошибки; `gas_used` не
+сравнивается (разные таблицы стоимости инструкций, правило зафиксировано
+константой `COMPARE_GAS_USED = false` в тесте). Общий gate подмножества WASM
+(`floats(false)`, `allow_start_fn(false)`) выполняется через `wasmi::Module`.
+Корпус — все 22 fixture-контракта P1-03..P1-07, канонические ABI-вызовы
+(`golden/abi.json`), входы всех 6 прекомпайлов (`golden/precompiles.json`),
+negative/OOG-кейсы; `wasm-smith` не применяется (достаточно фикстурного
+корпуса, покрывающего весь host-ABI). В `fuzz/` добавлены таргеты
+`vm_host_functions`, `gas_metering`, `abi_codec` (общий харнесс
+`fuzz/harness/src/lib.rs` с in-memory `FuzzHost`, все фикстуры вшиты через
+`include_str!`; smoke-тесты по 60 с на каждый таргет в
+`fuzz/harness`), существующие `serialize_roundtrip`/`framing_decode`
+сохранены; CI fuzz-джоба остаётся build-only (`continue-on-error`, как в
+P0-06). Интеграционный тест `ufc-node/tests/stage1_regtest.rs` проходит
+полный цикл genesis → funded account → transfer → create → call → receipt →
+state root → `verify_block_stateless` (включая reject без code preimage) →
+unapply/apply roundtrip на `State` и `RegtestExecutor`. `CHANGELOG.md`:
+записан `0.2.0 — core + VM + state`.
+
+Явные переносы DoD Этапа 1 (инвариант #29, Honesty):
+- «Fuzzing: 0 crashes за 7 дней на новых targets» — заменено фактически
+  выполненными 60-секундными smoke-прогонами всех новых таргетов и
+  build-only CI-джобой; непрерывный 7-дневный прогон (как и 30 дней для
+  инварианта #30) относится к операционной задаче Continuous Fuzzing и
+  не помечается `DONE` без факта.
+- «wasm-smith» (опциональная часть корпуса P1-10, «если применимо») —
+  не применён: корпус из 22 fixture-контрактов и golden-векторов ABI/
+  precompiles покрывает весь host-ABI и канонический кодек.
 
 ---
 

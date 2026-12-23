@@ -17,6 +17,12 @@ path = "../crates/ufc-core"
 [dependencies.ufc-net]
 path = "../crates/ufc-net"
 
+[dependencies.ufc-vm-wasm]
+path = "../crates/ufc-vm-wasm"
+
+[dependencies.ufc-fuzz-harness]
+path = "harness"
+
 [[bin]]
 name = "serialize_roundtrip"
 path = "fuzz_targets/serialize_roundtrip.rs"
@@ -29,4 +35,23 @@ path = "fuzz_targets/framing_decode.rs"
 test = false
 doc = false
 
+[[bin]]
+name = "vm_host_functions"
+path = "fuzz_targets/vm_host_functions.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "gas_metering"
+path = "fuzz_targets/gas_metering.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "abi_codec"
+path = "fuzz_targets/abi_codec.rs"
+test = false
+doc = false
+
 [workspace]
+exclude = ["harness"]

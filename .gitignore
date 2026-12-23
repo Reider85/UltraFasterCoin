@@ -1,5 +1,6 @@
 /target/
 /fuzz/target/
+/fuzz/harness/target/
 /fuzz/artifacts/
 /fuzz/corpus/
 /tools/explorer/node_modules/

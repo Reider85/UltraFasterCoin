@@ -1,0 +1,13 @@
+[package]
+name = "ufc-fuzz-harness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+wat = "1"
+ufc-core = { path = "../../crates/ufc-core" }
+ufc-vm-wasm = { path = "../../crates/ufc-vm-wasm" }
+
+[workspace]
