@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::Error;
 use crate::i18n::{lookup, Key, Locale};
 use crate::tokens;
+use crate::wallet::{self, FocusSlot, WalletPanel};
 
 /// Тема интерфейса; коды совпадают со значениями в `design/tokens.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +59,7 @@ impl Theme {
 pub enum Screen {
     /// Главный экран.
     Home,
-    /// Кошелёк (данных нет — honest stub).
+    /// Кошелёк (реальный wallet-клиент на примитивах `ufc-wallet`).
     Wallet,
     /// Панель узла (данных нет — honest stub).
     NodeDashboard,
@@ -116,11 +117,38 @@ impl Screen {
         match self {
             Screen::Home => &[Key::CommonUnavailable, Key::CommonStageNote],
             Screen::Wallet => &[
+                Key::WalletTitle,
                 Key::WalletAddress,
                 Key::WalletBalance,
                 Key::WalletSend,
                 Key::WalletReceive,
                 Key::WalletHistory,
+                Key::WalletCreate,
+                Key::WalletOpen,
+                Key::WalletRecoveryPhrase,
+                Key::WalletRecoveryWarning,
+                Key::WalletRecoveryConfirm,
+                Key::WalletPassword,
+                Key::WalletConfirmPassword,
+                Key::WalletSaveKeystore,
+                Key::WalletUnlock,
+                Key::WalletAccounts,
+                Key::WalletHdPath,
+                Key::WalletNetwork,
+                Key::WalletNetworkMainnet,
+                Key::WalletNetworkTestnet,
+                Key::WalletNetworkRegtest,
+                Key::WalletKeystorePath,
+                Key::WalletKeystoreSaved,
+                Key::WalletKeystoreOpened,
+                Key::WalletStageNote,
+                Key::WalletErrorInvalidPassword,
+                Key::WalletErrorPasswordMismatch,
+                Key::WalletErrorConfirmRequired,
+                Key::WalletErrorEmptyPassword,
+                Key::WalletErrorInvalidMnemonic,
+                Key::WalletErrorIo,
+                Key::WalletErrorUnsupported,
                 Key::CommonUnavailable,
                 Key::CommonStageNote,
             ],
@@ -253,10 +281,12 @@ pub struct LauncherApp {
     pub settings: Settings,
     /// Текущий экран.
     pub screen: Screen,
-    /// Индекс элемента навигации под фокусом.
+    /// Индекс элемента под фокусом: сначала навигация, затем контролы экрана Wallet.
     pub focus: usize,
     /// Ошибка чтения/записи конфига — показывается через `common.error`.
     pub config_error: bool,
+    /// Клиентский кошелёк (реальные примитивы `ufc-wallet`).
+    pub wallet: WalletPanel,
 }
 
 impl LauncherApp {
@@ -269,6 +299,7 @@ impl LauncherApp {
             screen,
             focus,
             config_error: false,
+            wallet: WalletPanel::new(wallet::default_keystore_path()),
         }
     }
 
@@ -374,14 +405,27 @@ impl LauncherApp {
 
     /// Отрисовывает интерфейс; используется и окном, и headless-рендером.
     pub fn draw(&mut self, ui: &mut Ui) {
-        let (tab, enter) = Self::keyboard_input(ui);
+        let wallet_focus = if self.screen == Screen::Wallet {
+            self.wallet
+                .focus_slot(self.focus.saturating_sub(Screen::ALL.len()))
+        } else {
+            None
+        };
+        let text_focused = matches!(
+            wallet_focus,
+            Some(FocusSlot::Password | FocusSlot::ConfirmPassword)
+        );
+        let (tab, enter) = Self::keyboard_input(ui, !text_focused);
         if tab != 0 {
-            let count = Screen::ALL.len();
-            self.focus =
-                (i32::try_from(self.focus).unwrap_or(0) + tab).rem_euclid(count as i32) as usize;
+            self.focus = self.next_focus(tab);
         }
         if enter {
-            self.set_screen(Screen::ALL[self.focus]);
+            if self.focus < Screen::ALL.len() {
+                self.set_screen(Screen::ALL[self.focus]);
+            } else if let Some(slot) = self.wallet.focus_slot(self.focus - Screen::ALL.len()) {
+                let locale = self.locale();
+                self.wallet.activate(slot, locale);
+            }
         }
 
         let locale = self.locale();
@@ -407,12 +451,40 @@ impl LauncherApp {
                 }
             });
             ui.separator();
-            self.render_screen(ui);
+            self.render_screen(ui, colors);
         });
     }
 
+    /// Перемещает фокус между пунктами навигации и контролами Wallet.
+    fn next_focus(&self, tab: i32) -> usize {
+        let nav_len = i32::try_from(Screen::ALL.len()).unwrap_or(0);
+        let wallet_len = if self.screen == Screen::Wallet {
+            i32::try_from(self.wallet.focus_targets().len()).unwrap_or(0)
+        } else {
+            0
+        };
+        let total = nav_len + wallet_len;
+        let current = i32::try_from(self.focus).unwrap_or(0);
+        let next = if wallet_len == 0 {
+            current + tab
+        } else if tab > 0 {
+            match current {
+                x if x == nav_len - 1 => nav_len,
+                x if x == total - 1 => 0,
+                x => x + 1,
+            }
+        } else {
+            match current {
+                x if x == 0 || x == nav_len => nav_len - 1,
+                x => x - 1,
+            }
+        };
+        next.rem_euclid(total.max(1)) as usize
+    }
+
     /// Обрабатывает Tab/Shift+Tab/Enter. Возвращает сдвиг фокуса и флаг активации.
-    fn keyboard_input(ui: &mut Ui) -> (i32, bool) {
+    /// `consume_activation = false` оставляет Enter/Space полям ввода текста.
+    fn keyboard_input(ui: &mut Ui, consume_activation: bool) -> (i32, bool) {
         let mut tab = 0;
         let mut enter = false;
         ui.input_mut(|input| {
@@ -430,7 +502,7 @@ impl LauncherApp {
                             tab = if modifiers.shift { -1 } else { 1 };
                             return false;
                         }
-                        EguiKey::Enter | EguiKey::Space => {
+                        EguiKey::Enter | EguiKey::Space if consume_activation => {
                             enter = true;
                             return false;
                         }
@@ -456,16 +528,21 @@ impl LauncherApp {
         );
     }
 
-    fn render_screen(&mut self, ui: &mut Ui) {
+    fn render_screen(&mut self, ui: &mut Ui, colors: tokens::ColorTokens) {
         match self.screen {
             Screen::Settings => self.render_settings(ui),
+            Screen::Wallet => {
+                let focused = if self.focus >= Screen::ALL.len() {
+                    self.wallet.focus_slot(self.focus - Screen::ALL.len())
+                } else {
+                    None
+                };
+                let locale = self.locale();
+                self.wallet.draw(ui, locale, colors, focused);
+            }
             screen => self.render_unavailable(ui, screen),
         }
         if self.config_error {
-            let colors = match self.theme() {
-                Theme::Dark => tokens::DARK,
-                Theme::Light => tokens::LIGHT,
-            };
             ui.colored_label(
                 token_color(colors.error),
                 lookup(self.locale(), Key::CommonError),
@@ -533,6 +610,6 @@ impl eframe::App for LauncherApp {
 }
 
 /// Преобразует hex-токен в `Color32`. Ошибка токена видна как debug-цвет.
-fn token_color(hex: &'static str) -> Color32 {
+pub(crate) fn token_color(hex: &'static str) -> Color32 {
     Color32::from_hex(hex).unwrap_or(Color32::DEBUG_COLOR)
 }

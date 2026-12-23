@@ -39,7 +39,8 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| **Всего** | UFC-001..177 | **177** | **56** |
+| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 1 |
+| **Всего** | UFC-001..182 | **182** | **57** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -47,12 +48,14 @@ UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.m
 
 UI-фундамент вынесен из Stage 5 в Stage 0 (см. `analytics/prompt-stage0.md` §2):
 UFC-174 — `DONE (P0-11)`; UFC-175 — `DONE (P0-12)`; UFC-176 — `DONE (P0-13)`;
-UFC-177 — `DONE (P0-14)`. UFC-095..098 остаются `TODO` (Stage 5).
+UFC-177 — `DONE (P0-14)`. UI-клиент вынесен из Stage 5 в Stage 1
+(`analytics/prompt-stage1.md` §2): UFC-178 — `DONE (P1-11)`, UFC-179..182 —
+`TODO` (P1-12..P1-15). UFC-095..098 остаются `TODO` (Stage 5).
 
-В счётчиках Stage 1–9 и сквозных треков учтены фактически закрытые задачи
-(`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..036`, P1-01..P1-09), даже если остальные кодовые задачи стадий ещё
-`TODO`; всего `DONE` — 56/177.
+В счётчиках Stage 1–9, сквозных треков и UI-клиента учтены фактически закрытые
+задачи (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
+`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178`, P1-11), даже если
+остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 57/182.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -588,6 +591,43 @@ P0-14: `tools/explorer/` — Vite + SolidJS + TS: роуты `/`, `/round/:id`,
 `tests/{routes,i18n,datasource,tokens}` зелёны; CI-джоб `web` прогоняет
 axe-core в headless Chromium на всех роутах в двух темах — 0 критических
 нарушений (инвариант #28). UFC-095..098 остаются `TODO` (Stage 5).
+
+---
+
+## UI-клиент (Stage 1, вынесен из Stage 5 — см. `analytics/prompt-stage1.md` §2)
+
+| ID | Задача | Track | Зависится от | ADR/спека/инвариант | Статус |
+|------|--------|-------|--------------|---------------------|--------|
+| UFC-178 | UI: wallet-клиент на реальных примитивах `ufc-wallet`/`ufc-core` (создание/открытие keystore, BIP-39/44 HD, bech32 HRP ufc1/tufc1/rufc1, изоляция AgentKeystore, honest unavailable) | ui | UFC-176 | ADR-0013; инв. 15/24/29 | DONE (P1-11) |
+| UFC-179 | UI: offline tx-builder (сборка, подпись, verify, экспорт/импорт канонических байтов, replay-предупреждение) | ui | UFC-178, UFC-033 | Инв. 2/11; ADR-0013 | TODO |
+| UFC-180 | UI: embedded regtest-режим (`ufc-node` in-process, receipt/балансы, rounds/certs — honest unavailable) | ui | UFC-179, UFC-037 | ADR-0013; инв. 29 | TODO |
+| UFC-181 | UI: web-SPA tx-inspector (канонический декодер, golden-паритет Rust ↔ TS) | ui | UFC-033, UFC-177 | Инв. 11/29; ADR-0013 | TODO |
+| UFC-182 | UI: UX/a11y/i18n доводка клиента + скриншоты | ui | UFC-178..181 | Инв. 28/29; ADR-0013 | TODO |
+
+UFC-095..098 остаются `TODO` (Stage 5): их DoD шире и зависит от Stage 3–5
+(explorer по rounds/certs/batches, agent console, faucet).
+
+Сверка P1-11 (нового UFC ID сверх UFC-178 не вводится): `ufc-ui` получил прямые
+зависимости `ufc-core`, `ufc-wallet`, `zeroize` (SDK-роль по ARCHITECT §9.1,
+`cargo tree` без циклов, `ufc-node` подключается на P1-13). Для сохранения
+HD-мнемоники расширен публичный API `ufc-wallet`: `encrypt_agent_mnemonic` /
+`decrypt_agent_mnemonic` (AES-256-GCM + PBKDF2 210k, формат keystore v1 без
+изменения golden для 32-байтовых секретов, `MAX_MNEMONIC_PHRASE_LEN = 256`
+до аллокации; `tests/wallet_keystore.rs`). Экран Wallet (`src/wallet.rs`,
+`src/error.rs::WalletUiError`) реализует создание keystore с one-time показом
+BIP-39 фразы и явным подтверждением сохранения, открытие по паролю с типизированной
+ошибкой, деривацию `m/44'/1234'/0'/0/{i}`, переключатель сетей
+`ufc1/tufc1/rufc1` (по умолчанию regtest) с перерисовкой адресов без рестарта;
+мнемоника (`bip32::Mnemonic`, zeroize в `Drop`) и пароли (`zeroize`) затираются
+после операции, файл keystore пишется только байтами `ufc-wallet`, секреты не
+попадают в конфиг/логи/Debug (инв. #15). Инвариант #24 enforce через
+`tests/key_isolation.rs` (grep: 0 упоминаний `OperatorKeystore` в `ufc-ui/src`);
+баланс/история — `common.unavailable` + `wallet.stage-note` (инв. #29);
+клавиатура Tab/Shift+Tab/Enter с видимым focus ring, все строки из i18n en/ru/zh
+(full parity), стили только из `tokens`. Тесты: `tests/{wallet_client,key_isolation,
+launcher_ui,i18n_parity,wcag_contrast,launcher_screenshots}` — green. Честные
+переносы (инв. #29): балансы/история и подача tx → P1-13/Stage 2+ (сети и API
+на Stage 1 нет); прямая зависимость `ufc-node` → P1-13.
 
 ---
 

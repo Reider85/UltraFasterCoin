@@ -18,6 +18,7 @@ secp256k1.workspace = true
 sha2.workspace = true
 ufc-core = { path = "../ufc-core" }
 thiserror.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 hex.workspace = true

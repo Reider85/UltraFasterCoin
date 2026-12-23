@@ -42,6 +42,14 @@ pub enum Error {
         /// Причина.
         reason: &'static str,
     },
+    /// Плайнтекст для keystore превысил лимит (проверено до аллокации).
+    #[error("keystore plaintext too long: {len}, max {max}")]
+    PlaintextTooLong {
+        /// Фактическая длина.
+        len: usize,
+        /// Предел.
+        max: usize,
+    },
     /// Неизвестный `chain_id`.
     #[error("invalid chain_id: {chain_id}")]
     InvalidChainId {

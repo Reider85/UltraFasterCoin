@@ -76,9 +76,36 @@ cargo run -p ufc-ui --bin ufc-launcher
 `~/.config/ufc/launcher.toml`, иначе `./ufc-launcher.toml`. Битый конфиг даёт
 типизированную ошибку `Error::Config` и явный маркер `common.error`.
 
-Клавиатура: `Tab`/`Shift+Tab` циклически двигают видимый focus ring по пунктам
-навигации, `Enter`/`Space` открывают выбранный экран. Логика покрыта тестом
-симуляции событий `egui::Context::run_ui` (`tests/launcher_ui.rs`).
+Клавиатура: `Tab`/`Shift+Tab` двигают видимый focus ring по пунктам навигации и
+контролам экрана Wallet, `Enter`/`Space` активируют выбранный пункт (для полей
+ввода пароля Enter/Space остаются доступны для ввода). Логика покрыта тестами
+симуляции событий `egui::Context::run_ui` (`tests/launcher_ui.rs`,
+`tests/wallet_client.rs`).
+
+### Wallet-клиент (P1-11, UFC-178)
+
+Экран Wallet работает на реальных примитивах `ufc-wallet` / `ufc-core`
+(SDK-роль по ARCHITECT §9.1, без `ufc-api` и `ufc-node`):
+
+- создание keystore: BIP-39 мнемоника генерируется `ufc_wallet::hd::generate_mnemonic`
+  и показывается **один раз** с предупреждением и обязательным подтверждением
+  сохранения; пароль (PBKDF2 210k, AES-256-GCM) задаётся через
+  `ufc_wallet::keystore::encrypt_agent_mnemonic`;
+- открытие существующего keystore по паролю (`decrypt_agent_mnemonic`);
+  неверный пароль → `WalletUiError::Wallet(InvalidPassword)` и i18n-сообщение,
+  не паника;
+- список HD-аккаунтов `m/44'/1234'/0'/0/{i}` и их bech32-адреса; переключатель
+  сетей `ufc1` / `tufc1` / `rufc1` (по умолчанию regtest, `chain_id = 3` из
+  `ufc-core`) перерисовывает адреса без перезапуска;
+- изоляция ключей (инв. #24): только AgentKeystore-семантика,
+  `OperatorKeystore` не импортируется (`tests/key_isolation.rs`);
+- секреты (инв. #15): файл keystore пишется только байтами `ufc-wallet`
+  (`UFC_WALLET_KEYSTORE`, иначе `~/.config/ufc/agent-wallet.keystore`), мнемоника
+  (`bip32::Mnemonic`, zeroize в `Drop`) и пароли (`zeroize`) затираются после
+  операции и не попадают в конфиг, логи или `Debug` (`tests/wallet_client.rs`);
+- честность (инв. #29): баланс и история показывают `common.unavailable` +
+  `wallet.stage-note` (сеть/API появятся в Stage 2+/P1-13), никаких выдуманных
+  сумм и транзакций.
 
 ### Скриншоты без GUI
 

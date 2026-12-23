@@ -221,7 +221,15 @@ fn render_i18n(
             let value = table
                 .get(key.as_str())
                 .ok_or_else(|| format!("i18n/{}: нет ключа `{key}`", spec.code))?;
-            out.push_str(&format!("    (\"{key}\", \"{}\"),\n", escape_rust(value)));
+            let entry = format!("(\"{key}\", \"{}\"),", escape_rust(value));
+            if display_width(&entry) > 63 {
+                out.push_str(&format!(
+                    "    (\n        \"{key}\",\n        \"{}\",\n    ),\n",
+                    escape_rust(value)
+                ));
+            } else {
+                out.push_str(&format!("    {entry}\n"));
+            }
         }
         out.push_str("];\n\n");
     }
@@ -263,6 +271,30 @@ fn pascal_case(path: &str) -> Result<String, Box<dyn Error>> {
         return Err(format!("некорректный ключ i18n `{path}`").into());
     }
     Ok(out)
+}
+
+/// Приблизительная ширина строки в колонках терминала (CJK — двойная ширина),
+/// чтобы сгенерированный `src/i18n.rs` совпадал с `cargo fmt`.
+fn display_width(text: &str) -> usize {
+    text.chars()
+        .map(|ch| {
+            let cp = ch as u32;
+            if (0x1100..=0x115F).contains(&cp)
+                || (0x2E80..=0xA4CF).contains(&cp)
+                || (0xAC00..=0xD7A3).contains(&cp)
+                || (0xF900..=0xFAFF).contains(&cp)
+                || (0xFE10..=0xFE19).contains(&cp)
+                || (0xFE30..=0xFE6F).contains(&cp)
+                || (0xFF00..=0xFF60).contains(&cp)
+                || (0xFFE0..=0xFFE6).contains(&cp)
+                || (0x20000..=0x3FFFD).contains(&cp)
+            {
+                2
+            } else {
+                1
+            }
+        })
+        .sum()
 }
 
 /// Экранирует строку для Rust-литерала в двойных кавычках.

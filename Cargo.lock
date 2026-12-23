@@ -4174,6 +4174,9 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "toml",
+ "ufc-core",
+ "ufc-wallet",
+ "zeroize",
 ]
 
 [[package]]
@@ -4215,6 +4218,7 @@ dependencies = [
  "sha2",
  "thiserror 2.0.21",
  "ufc-core",
+ "zeroize",
 ]
 
 [[package]]

@@ -4,7 +4,8 @@
 //! hand-written crypto запрещена.
 
 use crate::error::Error;
-use bip32::{DerivationPath, Language, Mnemonic, XPrv};
+pub use bip32::Mnemonic;
+use bip32::{DerivationPath, Language, XPrv};
 use rand::rngs::OsRng;
 use secp256k1::SecretKey;
 

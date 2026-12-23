@@ -12,16 +12,20 @@ use ufc_ui::launcher::{LauncherApp, Screen, Settings};
 
 fn launcher_sources() -> Vec<(&'static str, String)> {
     let root = env!("CARGO_MANIFEST_DIR");
-    ["src/launcher.rs", "src/bin/ufc-launcher.rs"]
-        .into_iter()
-        .map(|relative| {
-            let path = format!("{root}/{relative}");
-            (
-                relative,
-                fs::read_to_string(&path).expect("launcher source readable"),
-            )
-        })
-        .collect()
+    [
+        "src/launcher.rs",
+        "src/wallet.rs",
+        "src/bin/ufc-launcher.rs",
+    ]
+    .into_iter()
+    .map(|relative| {
+        let path = format!("{root}/{relative}");
+        (
+            relative,
+            fs::read_to_string(&path).expect("launcher source readable"),
+        )
+    })
+    .collect()
 }
 
 fn contains_hex_color(source: &str) -> bool {
