@@ -17,6 +17,8 @@ const components = [
   'routes/Home.tsx',
   'routes/RoundDetail.tsx',
   'routes/TransactionDetail.tsx',
+  'routes/TxInspect.tsx',
+  'data/txCodec.ts',
 ].map(source);
 const sources = [...components, css].join('\n');
 

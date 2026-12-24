@@ -39,8 +39,8 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 3 |
-| **Всего** | UFC-001..182 | **182** | **59** |
+| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 4 |
+| **Всего** | UFC-001..182 | **182** | **60** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -50,13 +50,14 @@ UI-фундамент вынесен из Stage 5 в Stage 0 (см. `analytics/p
 UFC-174 — `DONE (P0-11)`; UFC-175 — `DONE (P0-12)`; UFC-176 — `DONE (P0-13)`;
 UFC-177 — `DONE (P0-14)`. UI-клиент вынесен из Stage 5 в Stage 1
 (`analytics/prompt-stage1.md` §2): UFC-178 — `DONE (P1-11)`, UFC-179 —
-`DONE (P1-12)`, UFC-180 — `DONE (P1-13)`, UFC-181..182 — `TODO` (P1-14..P1-15).
+`DONE (P1-12)`, UFC-180 — `DONE (P1-13)`, UFC-181 — `DONE (P1-14)`,
+UFC-182 — `TODO` (P1-15).
 UFC-095..098 остаются `TODO` (Stage 5).
 
 В счётчиках Stage 1–9, сквозных треков и UI-клиента учтены фактически закрытые
 задачи (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178..180`, P1-11..P1-13), даже если
-остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 59/182.
+`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178..181`, P1-11..P1-14), даже если
+остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 60/182.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -602,7 +603,7 @@ axe-core в headless Chromium на всех роутах в двух темах 
 | UFC-178 | UI: wallet-клиент на реальных примитивах `ufc-wallet`/`ufc-core` (создание/открытие keystore, BIP-39/44 HD, bech32 HRP ufc1/tufc1/rufc1, изоляция AgentKeystore, honest unavailable) | ui | UFC-176 | ADR-0013; инв. 15/24/29 | DONE (P1-11) |
 | UFC-179 | UI: offline tx-builder (сборка, подпись, verify, экспорт/импорт канонических байтов, replay-предупреждение) | ui | UFC-178, UFC-033 | Инв. 2/11; ADR-0013 | DONE (P1-12) |
 | UFC-180 | UI: embedded regtest-режим (`ufc-node` in-process, receipt/балансы, rounds/certs — honest unavailable) | ui | UFC-179, UFC-037 | ADR-0013; инв. 29 | DONE (P1-13) |
-| UFC-181 | UI: web-SPA tx-inspector (канонический декодер, golden-паритет Rust ↔ TS) | ui | UFC-033, UFC-177 | Инв. 11/29; ADR-0013 | TODO |
+| UFC-181 | UI: web-SPA tx-inspector (канонический декодер, golden-паритет Rust ↔ TS) | ui | UFC-033, UFC-177 | Инв. 11/29; ADR-0013 | DONE (P1-14) |
 | UFC-182 | UI: UX/a11y/i18n доводка клиента + скриншоты | ui | UFC-178..181 | Инв. 28/29; ADR-0013 | TODO |
 
 UFC-095..098 остаются `TODO` (Stage 5): их DoD шире и зависит от Stage 3–5
@@ -676,6 +677,27 @@ submit → receipt → баланс, дашборд в egui-кадре, typed-о
 i18n parity, WCAG AA и `key_isolation` green. Честные переносы (инв. #29):
 DAG-раунды/сертификаты/комитет — Stage 2/3, персистентность — Stage 4,
 полная экономика/faucet — Stage 6.
+
+Сверка P1-14 (нового UFC ID сверх UFC-181 не вводится): в `tools/explorer/`
+добавлен роут `/tx/inspect` (offline-инспектор канонических байт): ввод hex или
+загрузка файла → декод в структуру (`format_version`, `chain_id`, `tx_type`,
+`nonce`, `sender_pubkey`, payload по 6 типам, `signature`) и `txid =
+blake3(canonical)`; рендер только полного результата, при ошибке — типизированное
+сообщение из i18n без частичных полей. `src/data/txCodec.ts` повторяет
+канонический кодек `ufc-core/serialize.rs` + `tx_types.rs` + `consensus_rules.rs`
+(лимиты проверяются до аллокации, `u64/u128` через `BigInt`, `finish()` на
+trailing bytes); `blake3` — из audited `@noble/hashes` (без hand-written crypto,
+анти-goal §11). vitest `tests/tx_codec.test.ts` переиспользует golden-векторы
+`crates/ufc-core/tests/golden/{serialization,tx_types}.json` и
+`crates/ufc-ui/tests/golden/tx_builder.json` (паритет структур, канонических байт
+и `txid` для всех 6 tx-типов и реальной подписанной tx), `tests/tx_inspect.test.tsx`
+покрывает форму/ошибки/локализацию. Проверка secp256k1 в браузере — честная
+типизированная заглушка `NotImplemented { feature: 'verify in web', issue:
+'UFC-181' }`, в UI `common.unavailable` (инв. #29). i18n en/ru/zh расширен с
+полным паритетом (кодеген `src/i18n.rs` + `web/i18n/*.json`); `scripts/axe.mjs`
+дополнен новым роутом — 0 критических нарушений в 2 темах; `npm run build` и
+`npm test` (34 теста) green. Честные переносы (инв. #29): верификация подписи в
+web и подключение к `ufc-api` — Stage 5 (UFC-097), UFC-095..098 остаются `TODO`.
 
 ---
 

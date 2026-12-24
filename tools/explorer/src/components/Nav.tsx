@@ -7,6 +7,7 @@ const LINKS: ReadonlyArray<{ href: string; label: Key }> = [
   { href: '/', label: 'explorer.rounds' },
   { href: '/certs', label: 'explorer.certificates' },
   { href: '/batches', label: 'explorer.batches' },
+  { href: '/tx/inspect', label: 'inspect.nav' },
 ];
 
 export function Nav(): JSX.Element {

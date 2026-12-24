@@ -4,7 +4,7 @@ import { preview } from 'vite';
 
 const PORT = 4173;
 const BASE = `http://127.0.0.1:${PORT}`;
-const ROUTES = ['/', '/certs', '/batches', '/round/1', '/tx/abc'];
+const ROUTES = ['/', '/certs', '/batches', '/round/1', '/tx/abc', '/tx/inspect'];
 const THEMES = ['dark', 'light'];
 
 const server = await preview({

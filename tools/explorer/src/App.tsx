@@ -9,6 +9,7 @@ import { Certificates } from './routes/Certificates';
 import { Home } from './routes/Home';
 import { RoundDetail } from './routes/RoundDetail';
 import { TransactionDetail } from './routes/TransactionDetail';
+import { TxInspect } from './routes/TxInspect';
 import { theme } from './state';
 
 function Layout(props: RouteSectionProps): JSX.Element {
@@ -40,6 +41,7 @@ export function App(): JSX.Element {
       <Route path="/round/:id" component={RoundDetail} />
       <Route path="/certs" component={Certificates} />
       <Route path="/batches" component={Batches} />
+      <Route path="/tx/inspect" component={TxInspect} />
       <Route path="/tx/:id" component={TransactionDetail} />
     </Router>
   );

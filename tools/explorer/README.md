@@ -16,7 +16,7 @@ npm run axe        # axe-core в headless Chromium (нужен npm run build)
 
 Для `npm run axe` требуется Chromium: `npx playwright install chromium`
 (в CI — `npx playwright install --with-deps chromium`). Скрипт
-`scripts/axe.mjs` открывает все 5 роутов в двух темах и падает при наличии
+`scripts/axe.mjs` открывает все 6 роутов в двух темах и падает при наличии
 критических нарушений.
 
 ## Единый источник стилей и строк
@@ -30,7 +30,25 @@ npm run axe        # axe-core в headless Chromium (нужен npm run build)
 
 ## Роуты
 
-`/` (обзор раундов), `/round/:id`, `/certs`, `/batches`, `/tx/:id`.
+`/` (обзор раундов), `/round/:id`, `/certs`, `/batches`, `/tx/:id`,
+`/tx/inspect` (offline-инспектор канонических байт транзакции, P1-14/UFC-181).
+
+## Инспектор транзакций (`/tx/inspect`)
+
+Ввод hex (или загрузка файла) → декодирование в структуру (`format_version`,
+`chain_id`, `tx_type`, `nonce`, `sender_pubkey`, payload по типу, `signature`)
+и `txid = blake3(canonical)`. TS-кодек `src/data/txCodec.ts` повторяет
+`ufc-core/serialize.rs` и `ufc-core/tx_types.rs`; `blake3` — из audited
+`@noble/hashes` (без hand-written crypto). vitest-тест `tests/tx_codec.test.ts`
+переиспользует golden-векторы `crates/ufc-core/tests/golden/{serialization,
+tx_types}.json` и `crates/ufc-ui/tests/golden/tx_builder.json`: одинаковые байты
+→ одинаковая структура и `txid`, расхождение ломает CI-джоб `web`.
+
+Проверка secp256k1 в браузере на Stage 1 не реализована:
+`verifySignatureInWeb()` возвращает типизированную `NotImplemented { feature:
+'verify in web', issue: 'UFC-181' }`, а UI показывает `common.unavailable`
+(инвариант #29). Битые байты/версия/переполнение длины дают типизированную
+ошибку из i18n без частичного рендера полей.
 
 ## DataSource
 
