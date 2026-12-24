@@ -23,6 +23,7 @@
 "common.stage-note" = "Appears in a later stage"
 "common.loading" = "Loading…"
 "common.error" = "Error"
+"common.empty" = "Nothing to show yet"
 
 "wallet.title" = "Wallet"
 "wallet.address" = "Address"

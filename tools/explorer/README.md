@@ -12,12 +12,20 @@ npm run dev        # dev-сервер
 npm run build      # tsc --noEmit + vite build
 npm test           # vitest: роуты, i18n, typed stubs, границы стилей
 npm run axe        # axe-core в headless Chromium (нужен npm run build)
+npm run screenshots # golden-скриншоты /tx/inspect в двух темах (нужен npm run build)
 ```
 
 Для `npm run axe` требуется Chromium: `npx playwright install chromium`
 (в CI — `npx playwright install --with-deps chromium`). Скрипт
-`scripts/axe.mjs` открывает все 6 роутов в двух темах и падает при наличии
-критических нарушений.
+`scripts/axe.mjs` открывает все 6 роутов в двух темах (12 аудитов) и падает при
+наличии критических нарушений. `scripts/screenshots.mjs` снимает `/tx/inspect`
+(пустая форма и декодированный golden-tx) в двух темах, проверяет PNG 1280×900 и
+сверяет SHA-256 с `tests/golden/screenshots.json` для зафиксированной платформы;
+обновление — `UPDATE_WEB_SCREENSHOTS=1 npm run screenshots` (скриншоты в
+`docs/ui/screenshots/web/`). Для платформ без golden выполняется только
+структурная проверка, а снимки загружаются артефактом из CI-джоба `web`
+(шрифты системные, поэтому пиксели платформозависимы). Оба шага входят в
+CI-джоб `web`.
 
 ## Единый источник стилей и строк
 
@@ -27,6 +35,10 @@ npm run axe        # axe-core в headless Chromium (нужен npm run build)
 - `src/i18n.ts` импортирует сгенерированные
   `../../crates/ufc-ui/web/i18n/{en,ru,zh}.json`; переключатель локали в
   шапке. Паритет ключей и nonzero-переводы проверяются тестом `i18n`.
+- `src/components/StateView.tsx` — единый компонент состояний `loading`,
+  `error` (с retry), `empty`, `unavailable` (P1-15/UFC-182).
+- `src/format.ts` — locale-aware числа/даты через `Intl.NumberFormat` /
+  `Intl.DateTimeFormat` (UTC); паритет с desktop-форматтером `ufc-ui/format.rs`.
 
 ## Роуты
 

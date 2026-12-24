@@ -10,6 +10,7 @@
 [color.dark]
 bg = "#0b0f14"
 surface = "#151b23"
+surface-muted = "#1c2430"
 primary = "#4f8cff"
 secondary = "#8b5cf6"
 accent = "#22d3ee"
@@ -24,6 +25,7 @@ success = "#34d399"
 [color.light]
 bg = "#f7f9fc"
 surface = "#ffffff"
+surface-muted = "#f8fafc"
 primary = "#2563eb"
 secondary = "#7c3aed"
 accent = "#0891b2"

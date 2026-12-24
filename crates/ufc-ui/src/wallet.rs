@@ -23,7 +23,10 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::error::WalletUiError;
 use crate::i18n::{lookup, Key, Locale};
+use crate::state_view::{self, StateKind};
 use crate::tokens::{self, ColorTokens};
+
+const UNAVAILABLE_KEY: Key = Key::CommonUnavailable;
 
 /// Сеть клиента: `chain_id` из `ufc-core`, HRP из `ufc-wallet` (единый источник).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -457,6 +460,16 @@ impl WalletPanel {
                 if self.mode == WalletMode::Accounts {
                     ui.separator();
                     ui.label(lookup(locale, Key::WalletAccounts));
+                    if self.accounts.is_empty() {
+                        state_view::draw_state(
+                            ui,
+                            locale,
+                            colors,
+                            StateKind::Empty,
+                            Some(Key::CommonEmpty),
+                            false,
+                        );
+                    }
                     for account in &self.accounts {
                         ui.horizontal(|ui| {
                             ui.label(lookup(locale, Key::WalletHdPath));
@@ -512,19 +525,26 @@ impl WalletPanel {
             }
         }
 
+        debug_assert_eq!(UNAVAILABLE_KEY, StateKind::Unavailable.message_key());
         ui.separator();
         ui.label(lookup(locale, Key::WalletBalance));
-        ui.colored_label(
-            crate::launcher::token_color(colors.warn),
-            lookup(locale, Key::CommonUnavailable),
+        state_view::draw_state(
+            ui,
+            locale,
+            colors,
+            StateKind::Unavailable,
+            Some(Key::WalletStageNote),
+            false,
         );
         ui.label(lookup(locale, Key::WalletHistory));
-        ui.colored_label(
-            crate::launcher::token_color(colors.warn),
-            lookup(locale, Key::CommonUnavailable),
+        state_view::draw_state(
+            ui,
+            locale,
+            colors,
+            StateKind::Unavailable,
+            Some(Key::CommonStageNote),
+            false,
         );
-        ui.label(lookup(locale, Key::WalletStageNote));
-        ui.label(lookup(locale, Key::CommonStageNote));
 
         if let Some(status) = self.status {
             ui.colored_label(
@@ -533,9 +553,13 @@ impl WalletPanel {
             );
         }
         if let Some(error) = &self.error {
-            ui.colored_label(
-                crate::launcher::token_color(colors.error),
-                lookup(locale, error.i18n_key()),
+            state_view::draw_state(
+                ui,
+                locale,
+                colors,
+                StateKind::Error { retry: false },
+                Some(error.i18n_key()),
+                false,
             );
         }
     }

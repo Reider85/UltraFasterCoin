@@ -7,6 +7,8 @@ import {
   type CodecError,
   type DecodedTransaction,
 } from '../data/txCodec';
+import { StateView } from '../components/StateView';
+import { formatNumber } from '../format';
 import { t } from '../i18n';
 import { locale } from '../state';
 
@@ -14,6 +16,10 @@ type InspectState =
   | { kind: 'idle' }
   | { kind: 'error'; error: CodecError }
   | { kind: 'ok'; tx: DecodedTransaction };
+
+function displayFieldValue(value: string): string {
+  return /^\d+$/.test(value) ? formatNumber(BigInt(value)) : value;
+}
 
 export function TxInspect(): JSX.Element {
   const [input, setInput] = createSignal('');
@@ -83,6 +89,10 @@ export function TxInspect(): JSX.Element {
         </div>
       </form>
 
+      <Show when={state().kind === 'idle'}>
+        <StateView kind="empty" detail="inspect.input-label" />
+      </Show>
+
       <Show
         when={state().kind === 'error' ? (state() as Extract<InspectState, { kind: 'error' }>) : undefined}
         keyed
@@ -107,22 +117,22 @@ export function TxInspect(): JSX.Element {
                 <dt>{t(locale(), 'inspect.txid')}</dt>
                 <dd class="inspect-mono">{ok.tx.txidHex}</dd>
                 <dt>{t(locale(), 'inspect.format-version')}</dt>
-                <dd>{ok.tx.formatVersion}</dd>
+                <dd>{formatNumber(ok.tx.formatVersion)}</dd>
                 <dt>{t(locale(), 'inspect.chain-id')}</dt>
-                <dd>{ok.tx.chainId}</dd>
+                <dd>{formatNumber(ok.tx.chainId)}</dd>
                 <dt>{t(locale(), 'inspect.tx-type')}</dt>
                 <dd>
                   {t(locale(), ok.tx.payloadTypeKey)} ({ok.tx.txType})
                 </dd>
                 <dt>{t(locale(), 'inspect.nonce')}</dt>
-                <dd>{ok.tx.nonce.toString()}</dd>
+                <dd>{formatNumber(ok.tx.nonce)}</dd>
                 <dt>{t(locale(), 'inspect.sender-pubkey')}</dt>
                 <dd class="inspect-mono">{bytesToHex(ok.tx.senderPubkey)}</dd>
                 <For each={ok.tx.payloadFields}>
                   {(field) => (
                     <>
                       <dt>{t(locale(), field.labelKey)}</dt>
-                      <dd class="inspect-mono">{field.value}</dd>
+                      <dd class="inspect-mono">{displayFieldValue(field.value)}</dd>
                     </>
                   )}
                 </For>

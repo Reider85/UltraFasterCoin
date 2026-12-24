@@ -18,6 +18,7 @@
 "common.stage-note" = "将在后续阶段推出"
 "common.loading" = "加载中…"
 "common.error" = "错误"
+"common.empty" = "暂无内容"
 
 "wallet.title" = "钱包"
 "wallet.address" = "地址"

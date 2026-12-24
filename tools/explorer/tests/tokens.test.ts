@@ -8,9 +8,11 @@ const source = (name: string): string =>
 const css = source('styles.css');
 const components = [
   'App.tsx',
+  'format.ts',
   'index.tsx',
   'components/Controls.tsx',
   'components/Nav.tsx',
+  'components/StateView.tsx',
   'components/UnavailableView.tsx',
   'routes/Batches.tsx',
   'routes/Certificates.tsx',

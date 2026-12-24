@@ -104,6 +104,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   create → call → receipt → state root → `verify_block_stateless` →
   `unapply` → `apply` roundtrip, полностью in-process.
 
+### UI-клиент (UFC-178..182)
+
+- Wallet-клиент (P1-11, UFC-178): экраны `ufc-ui` на реальных примитивах
+  `ufc-wallet`/`ufc-core` — создание/открытие keystore (BIP-39, PBKDF2 210k,
+  AES-256-GCM), HD-деривация `m/44'/1234'/0'/0/{i}`, bech32 `ufc1/tufc1/rufc1`
+  с переключением без рестарта, `AgentKeystore`-изоляция (инв. #24),
+  zeroize секретов, честный `unavailable` для балансов/истории (инв. #29).
+- Offline tx-builder (P1-12, UFC-179): сборка 5 tx-типов (blob — `DA — Stage 8`),
+  валидация формы до подписи, replay-предупреждение по nonce, secp256k1 на
+  канонических байтах, `sign → verify`, экспорт/импорт hex/файла, golden `txid`.
+- Embedded regtest (P1-13, UFC-180): `ufc-node` как библиотека in-process,
+  сверка `EXPECTED_GENESIS_HASH`, dev-аллокация, подача tx, receipt/балансы/
+  история из реального state, EventBus + `tracing`, rounds/certs/committee —
+  `unavailable` (Stage 2/3).
+- Web-SPA tx-inspector (P1-14, UFC-181): роут `/tx/inspect`, TS-кодек с
+  golden-паритетом Rust ↔ TS, `txid = blake3(canonical)`, верификация подписи
+  в браузере — типизированная `NotImplemented` (Stage 5).
+- UX/a11y/i18n-доводка и скриншоты (P1-15, UFC-182): `Esc` + видимый focus ring
+  на всех интерактивах, единые состояния `loading/error/empty/unavailable`
+  (новый токен `surface-muted`, расширенный WCAG AA gate), locale-aware числа
+  и даты (`ufc-ui/format.rs` + `Intl`), i18n parity en/ru/zh, 12 golden-скриншотов
+  egui (6 экранов × 2 темы) и скриншот-гейт `/tx/inspect` в CI `web`,
+  axe-core 12 аудитов — 0 критических.
+
 ## [0.1.0] — foundation — 2026-12-13
 
 ### Added

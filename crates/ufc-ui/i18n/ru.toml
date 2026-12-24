@@ -18,6 +18,7 @@
 "common.stage-note" = "Появится в следующей стадии"
 "common.loading" = "Загрузка…"
 "common.error" = "Ошибка"
+"common.empty" = "Пока нечего показывать"
 
 "wallet.title" = "Кошелёк"
 "wallet.address" = "Адрес"

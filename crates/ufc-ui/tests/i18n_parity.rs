@@ -9,6 +9,8 @@ use std::fs;
 use std::path::Path;
 
 use ufc_ui::i18n::{lookup, Key, Locale};
+use ufc_ui::launcher::Screen;
+use ufc_ui::state_view::StateKind;
 
 fn locale_table(code: &str) -> BTreeMap<String, String> {
     let path = format!("{}/i18n/{code}.toml", env!("CARGO_MANIFEST_DIR"));
@@ -128,5 +130,47 @@ fn web_json_matches_source() {
             locale_table(code),
             "web/i18n/{code}.json расходится с i18n/{code}.toml"
         );
+    }
+}
+
+#[test]
+fn client_screens_and_state_components_have_i18n_parity() {
+    let canonical = locale_table("en");
+    let available: std::collections::HashSet<Key> = Key::ALL.iter().copied().collect();
+    let states = [
+        StateKind::Loading,
+        StateKind::Error { retry: true },
+        StateKind::Empty,
+        StateKind::Unavailable,
+    ];
+    for kind in states {
+        assert!(
+            available.contains(&kind.message_key()),
+            "{kind:?}: нет ключа"
+        );
+    }
+    for key in [
+        Key::CommonLoading,
+        Key::CommonRetry,
+        Key::CommonError,
+        Key::CommonEmpty,
+        Key::CommonUnavailable,
+        Key::CommonStageNote,
+    ] {
+        assert!(canonical.contains_key(key.path()), "нет ключа {key:?}");
+        for locale in Locale::ALL {
+            assert!(
+                !lookup(*locale, key).trim().is_empty(),
+                "пустой перевод {key:?} для {}",
+                locale.code()
+            );
+        }
+    }
+    for screen in Screen::ALL {
+        assert!(available.contains(&screen.nav_key()), "{screen:?}: nav");
+        assert!(available.contains(&screen.title_key()), "{screen:?}: title");
+        for key in screen.content_keys() {
+            assert!(available.contains(key), "{screen:?}: content {key:?}");
+        }
     }
 }

@@ -44,6 +44,11 @@ const PAIRS: &[Pair] = &[
         min: NORMAL_TEXT,
     },
     Pair {
+        fg: "text-primary",
+        bg: "surface-muted",
+        min: NORMAL_TEXT,
+    },
+    Pair {
         fg: "text-secondary",
         bg: "bg",
         min: NORMAL_TEXT,
@@ -51,6 +56,11 @@ const PAIRS: &[Pair] = &[
     Pair {
         fg: "text-secondary",
         bg: "surface",
+        min: NORMAL_TEXT,
+    },
+    Pair {
+        fg: "text-secondary",
+        bg: "surface-muted",
         min: NORMAL_TEXT,
     },
     Pair {
@@ -74,6 +84,11 @@ const PAIRS: &[Pair] = &[
         min: NORMAL_TEXT,
     },
     Pair {
+        fg: "error",
+        bg: "surface-muted",
+        min: NORMAL_TEXT,
+    },
+    Pair {
         fg: "warn",
         bg: "bg",
         min: NORMAL_TEXT,
@@ -84,6 +99,11 @@ const PAIRS: &[Pair] = &[
         min: NORMAL_TEXT,
     },
     Pair {
+        fg: "warn",
+        bg: "surface-muted",
+        min: NORMAL_TEXT,
+    },
+    Pair {
         fg: "success",
         bg: "bg",
         min: NORMAL_TEXT,
@@ -91,6 +111,11 @@ const PAIRS: &[Pair] = &[
     Pair {
         fg: "success",
         bg: "surface",
+        min: NORMAL_TEXT,
+    },
+    Pair {
+        fg: "success",
+        bg: "surface-muted",
         min: NORMAL_TEXT,
     },
     Pair {
@@ -126,6 +151,11 @@ const PAIRS: &[Pair] = &[
     Pair {
         fg: "focus-ring",
         bg: "surface",
+        min: COMPONENT,
+    },
+    Pair {
+        fg: "focus-ring",
+        bg: "surface-muted",
         min: COMPONENT,
     },
     Pair {

@@ -12,10 +12,14 @@ use ufc_core::serialize::{Receipt, RECEIPT_STATUS_FAILURE, RECEIPT_STATUS_SUCCES
 use ufc_core::state::Hash;
 use ufc_node::regtest::{NodeEvent, NodeStatus, RegtestNode, RegtestNodeError, DEV_FUND_AMOUNT};
 
+use crate::format;
 use crate::i18n::{lookup, Key, Locale};
+use crate::state_view::{self, StateKind};
 use crate::tokens::{self, ColorTokens};
 use crate::tx_builder::SignedTx;
 use crate::wallet::{DerivedAccount, Network, WalletPanel};
+
+const UNAVAILABLE_KEY: Key = Key::CommonUnavailable;
 
 /// Элемент клавиатурной навигации Node Dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -322,9 +326,9 @@ impl NodePanel {
             ui.label(lookup(locale, Key::DashboardGenesisHash));
             ui.monospace(hex::encode(status.genesis_hash));
             ui.label(lookup(locale, Key::DashboardBlocks));
-            ui.monospace(status.blocks.to_string());
+            ui.monospace(format::format_integer(u128::from(status.blocks), locale));
             ui.label(lookup(locale, Key::DashboardTxs));
-            ui.monospace(status.txs.to_string());
+            ui.monospace(format::format_integer(u128::from(status.txs), locale));
             ui.label(lookup(locale, Key::DashboardStateRoot));
             ui.monospace(hex::encode(status.state_root));
         }
@@ -364,6 +368,9 @@ impl NodePanel {
             paint_focus(ui, &txid_input, colors);
         }
         let lookup_button = ui.button(lookup(locale, Key::CommonOk));
+        if focus == Some(FocusSlot::Lookup) {
+            paint_focus(ui, &lookup_button, colors);
+        }
         if lookup_button.clicked() {
             if let Err(error) = self.lookup(&self.txid_query.clone()) {
                 self.record_error(error);
@@ -372,9 +379,13 @@ impl NodePanel {
         if let Some(receipt) = self.lookup_result.as_ref().and_then(|found| found.as_ref()) {
             self.render_receipt(ui, locale, receipt);
         } else if self.lookup_result == Some(None) {
-            ui.colored_label(
-                token_color(colors.warn),
-                lookup(locale, Key::DashboardReceiptNotFound),
+            state_view::draw_state(
+                ui,
+                locale,
+                colors,
+                StateKind::Empty,
+                Some(Key::DashboardReceiptNotFound),
+                false,
             );
         }
 
@@ -396,16 +407,29 @@ impl NodePanel {
             ui.monospace(&address);
             if let Ok(Some(balance)) = self.balance(&address) {
                 ui.label(lookup(locale, Key::DashboardBalance));
-                ui.monospace(balance.to_string());
+                ui.monospace(format::format_integer(balance, locale));
             }
             ui.label(lookup(locale, Key::DashboardHistory));
             match self.history(&address) {
+                Ok(entries) if entries.is_empty() => {
+                    state_view::draw_state(
+                        ui,
+                        locale,
+                        colors,
+                        StateKind::Empty,
+                        Some(Key::CommonEmpty),
+                        false,
+                    );
+                }
                 Ok(entries) => {
                     for (tx_hash, receipt) in entries {
                         ui.horizontal(|ui| {
                             ui.monospace(hex::encode(tx_hash));
                             ui.monospace(receipt.status.to_string());
-                            ui.monospace(receipt.gas_used.to_string());
+                            ui.monospace(format::format_integer(
+                                u128::from(receipt.gas_used),
+                                locale,
+                            ));
                         });
                     }
                 }
@@ -413,6 +437,7 @@ impl NodePanel {
             }
         }
 
+        debug_assert_eq!(UNAVAILABLE_KEY, StateKind::Unavailable.message_key());
         ui.separator();
         for key in [
             Key::DashboardRounds,
@@ -421,12 +446,14 @@ impl NodePanel {
         ] {
             ui.label(lookup(locale, key));
         }
-        ui.colored_label(
-            token_color(colors.warn),
-            lookup(locale, Key::CommonUnavailable),
+        state_view::draw_state(
+            ui,
+            locale,
+            colors,
+            StateKind::Unavailable,
+            Some(Key::DashboardStageNote),
+            false,
         );
-        ui.label(lookup(locale, Key::CommonStageNote));
-        ui.label(lookup(locale, Key::DashboardStageNote));
         ui.colored_label(
             token_color(colors.warn),
             lookup(locale, Key::DashboardStateLossWarning),
@@ -436,7 +463,18 @@ impl NodePanel {
             ui.colored_label(token_color(colors.success), lookup(locale, status));
         }
         if let Some(error) = &self.error {
-            ui.colored_label(token_color(colors.error), lookup(locale, error.i18n_key()));
+            let retry = !self.is_running();
+            let detail = error.i18n_key();
+            if state_view::draw_state(
+                ui,
+                locale,
+                colors,
+                StateKind::Error { retry },
+                Some(detail),
+                false,
+            ) {
+                self.activate(FocusSlot::StartStop, wallet, tx_builder);
+            }
         }
     }
 
@@ -449,7 +487,7 @@ impl NodePanel {
         };
         ui.label(lookup(locale, status_key));
         ui.label(lookup(locale, Key::DashboardReceiptGas));
-        ui.monospace(receipt.gas_used.to_string());
+        ui.monospace(format::format_integer(u128::from(receipt.gas_used), locale));
         ui.label(lookup(locale, Key::DashboardReceiptLogs));
         for log in &receipt.logs {
             ui.monospace(hex::encode(log));

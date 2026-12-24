@@ -13,7 +13,10 @@ use ufc_ui::launcher::{LauncherApp, Screen, Settings};
 fn launcher_sources() -> Vec<(&'static str, String)> {
     let root = env!("CARGO_MANIFEST_DIR");
     [
+        "src/format.rs",
         "src/launcher.rs",
+        "src/node_dashboard.rs",
+        "src/state_view.rs",
         "src/tx_builder.rs",
         "src/wallet.rs",
         "src/bin/ufc-launcher.rs",
@@ -148,4 +151,49 @@ fn tab_enter_and_shift_tab_navigation_works() {
         Screen::Settings.index(),
         "Shift+Tab должен циклически переходить к последнему экрану"
     );
+}
+
+#[test]
+fn escape_returns_to_home_from_every_client_screen() {
+    let ctx = Context::default();
+    let mut app = LauncherApp::new(Settings::default());
+
+    for screen in Screen::ALL {
+        app.set_screen(*screen);
+        frame(&ctx, &mut app, key_event(EguiKey::Escape, false));
+        assert_eq!(
+            app.screen,
+            Screen::Home,
+            "{screen:?}: Esc должен возвращать на Home"
+        );
+        assert_eq!(app.focus, Screen::Home.index());
+    }
+}
+
+#[test]
+fn settings_controls_are_reachable_by_keyboard() {
+    let ctx = Context::default();
+    let mut app = LauncherApp::new(Settings::default());
+    app.set_screen(Screen::Settings);
+
+    frame(&ctx, &mut app, key_event(EguiKey::Tab, false));
+    assert_eq!(app.focus, Screen::ALL.len(), "фокус на языковых кнопках");
+    frame(&ctx, &mut app, key_event(EguiKey::Enter, false));
+    assert_eq!(
+        app.locale(),
+        ufc_ui::i18n::Locale::Ru,
+        "Enter переключает локаль"
+    );
+
+    frame(&ctx, &mut app, key_event(EguiKey::Tab, false));
+    assert_eq!(app.focus, Screen::ALL.len() + 1, "фокус на кнопках темы");
+    frame(&ctx, &mut app, key_event(EguiKey::Enter, false));
+    assert_eq!(
+        app.theme(),
+        ufc_ui::launcher::Theme::Light,
+        "Enter переключает тему"
+    );
+
+    frame(&ctx, &mut app, key_event(EguiKey::Tab, true));
+    assert_eq!(app.focus, Screen::ALL.len(), "Shift+Tab возвращает к языку");
 }

@@ -119,6 +119,64 @@ body {
   border-radius: var(--ufc-radius-sm);
 }
 
+.state-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ufc-spacing-sm);
+  margin: var(--ufc-spacing-md) 0;
+  padding: var(--ufc-spacing-md);
+  background: var(--ufc-color-surface-muted);
+  border: 1px solid var(--ufc-color-text-secondary);
+  border-radius: var(--ufc-radius-sm);
+}
+
+.state-loading {
+  border-color: var(--ufc-color-primary);
+}
+
+.state-error {
+  border-color: var(--ufc-color-error);
+}
+
+.state-error .state-message strong {
+  color: var(--ufc-color-error);
+}
+
+.state-empty {
+  border-color: var(--ufc-color-text-secondary);
+}
+
+.state-unavailable {
+  border-color: var(--ufc-color-warn);
+}
+
+.state-unavailable .state-message strong {
+  color: var(--ufc-color-warn);
+}
+
+.state-message {
+  margin: 0;
+  color: var(--ufc-color-text-primary);
+  font-size: var(--ufc-typography-sizes-sm);
+}
+
+.state-retry {
+  padding: var(--ufc-spacing-sm) var(--ufc-spacing-md);
+  color: var(--ufc-color-text-primary);
+  background: var(--ufc-color-bg);
+  border: 1px solid var(--ufc-color-border);
+  border-radius: var(--ufc-radius-sm);
+  font-family: var(--ufc-typography-font-family);
+  font-size: var(--ufc-typography-sizes-sm);
+  cursor: pointer;
+}
+
+.state-retry:hover {
+  border-color: var(--ufc-color-primary);
+}
+
 .inspect-form {
   display: flex;
   flex-direction: column;

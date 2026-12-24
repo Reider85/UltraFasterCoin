@@ -19,9 +19,11 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod error;
+pub mod format;
 pub mod i18n;
 pub mod launcher;
 pub mod node_dashboard;
+pub mod state_view;
 pub mod tokens;
 pub mod tx_builder;
 pub mod wallet;

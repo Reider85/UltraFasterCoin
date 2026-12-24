@@ -11,6 +11,7 @@
   --ufc-color-secondary: #8b5cf6;
   --ufc-color-success: #34d399;
   --ufc-color-surface: #151b23;
+  --ufc-color-surface-muted: #1c2430;
   --ufc-color-text-primary: #f3f6fb;
   --ufc-color-text-secondary: #a7b2c4;
   --ufc-color-warn: #f5b544;
@@ -50,6 +51,7 @@
   --ufc-color-secondary: #7c3aed;
   --ufc-color-success: #15803d;
   --ufc-color-surface: #ffffff;
+  --ufc-color-surface-muted: #f8fafc;
   --ufc-color-text-primary: #111827;
   --ufc-color-text-secondary: #4b5563;
   --ufc-color-warn: #b45309;

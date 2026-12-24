@@ -22,6 +22,8 @@ pub struct ColorTokens {
     pub success: &'static str,
     /// Цвет `surface`.
     pub surface: &'static str,
+    /// Цвет `surface-muted`.
+    pub surface_muted: &'static str,
     /// Цвет `text-primary`.
     pub text_primary: &'static str,
     /// Цвет `text-secondary`.
@@ -41,6 +43,7 @@ pub const DARK: ColorTokens = ColorTokens {
     secondary: "#8b5cf6",
     success: "#34d399",
     surface: "#151b23",
+    surface_muted: "#1c2430",
     text_primary: "#f3f6fb",
     text_secondary: "#a7b2c4",
     warn: "#f5b544",
@@ -57,6 +60,7 @@ pub const LIGHT: ColorTokens = ColorTokens {
     secondary: "#7c3aed",
     success: "#15803d",
     surface: "#ffffff",
+    surface_muted: "#f8fafc",
     text_primary: "#111827",
     text_secondary: "#4b5563",
     warn: "#b45309",
@@ -153,6 +157,7 @@ pub const TOKEN_PATHS: &[&str] = &[
     "color.secondary",
     "color.success",
     "color.surface",
+    "color.surface-muted",
     "color.text-primary",
     "color.text-secondary",
     "color.warn",

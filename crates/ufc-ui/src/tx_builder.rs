@@ -32,6 +32,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::error::WalletUiError;
 use crate::i18n::{lookup, Key, Locale};
+use crate::state_view::{self, StateKind};
 use crate::tokens::{self, ColorTokens};
 use crate::wallet::Network;
 
@@ -941,11 +942,14 @@ impl TxBuilderPanel {
 
         ui.separator();
         ui.label(lookup(locale, Key::TxBlobNote));
-        ui.colored_label(
-            crate::launcher::token_color(colors.warn),
-            lookup(locale, Key::CommonUnavailable),
+        state_view::draw_state(
+            ui,
+            locale,
+            colors,
+            StateKind::Unavailable,
+            Some(Key::TxNonceStageNote),
+            false,
         );
-        ui.label(lookup(locale, Key::TxNonceStageNote));
         ui.label(lookup(locale, Key::CommonStageNote));
 
         if let Some(status) = self.status {
@@ -955,9 +959,13 @@ impl TxBuilderPanel {
             );
         }
         if let Some(error) = &self.error {
-            ui.colored_label(
-                crate::launcher::token_color(colors.error),
-                lookup(locale, error.i18n_key()),
+            state_view::draw_state(
+                ui,
+                locale,
+                colors,
+                StateKind::Error { retry: false },
+                Some(error.i18n_key()),
+                false,
             );
         }
     }

@@ -19,8 +19,10 @@ use egui::{
 use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
+use crate::format;
 use crate::i18n::{lookup, Key, Locale};
 use crate::node_dashboard::{self, NodePanel};
+use crate::state_view::{self, StateKind};
 use crate::tokens;
 use crate::tx_builder::{self, TxBuilderPanel};
 use crate::wallet::{self, FocusSlot, WalletPanel};
@@ -508,6 +510,7 @@ impl LauncherApp {
         );
         ctx.set_style_of(egui_theme, style);
         ctx.set_visuals_of(egui_theme, visuals);
+        ctx.set_theme(egui_theme);
     }
 
     /// Отрисовывает интерфейс; используется и окном, и headless-рендером.
@@ -528,7 +531,10 @@ impl LauncherApp {
             }
             _ => false,
         };
-        let (tab, enter) = Self::keyboard_input(ui, !text_focused);
+        let (tab, enter, escape) = Self::keyboard_input(ui, !text_focused);
+        if escape {
+            self.set_screen(Screen::Home);
+        }
         if tab != 0 {
             self.focus = self.next_focus(tab);
         }
@@ -555,6 +561,24 @@ impl LauncherApp {
                             self.sync_node_network();
                         }
                     }
+                    Screen::Settings => match self.focus - nav_len {
+                        0 => {
+                            let next = match self.locale() {
+                                Locale::En => Locale::Ru,
+                                Locale::Ru => Locale::Zh,
+                                Locale::Zh => Locale::En,
+                            };
+                            self.set_locale(next);
+                        }
+                        1 => {
+                            let next = match self.theme() {
+                                Theme::Dark => Theme::Light,
+                                Theme::Light => Theme::Dark,
+                            };
+                            self.set_theme(next);
+                        }
+                        _ => {}
+                    },
                     _ => {}
                 }
             }
@@ -576,7 +600,7 @@ impl LauncherApp {
                 for (index, screen) in Screen::ALL.iter().copied().enumerate() {
                     let response = ui.button(lookup(locale, screen.nav_key()));
                     if index == self.focus {
-                        self.paint_focus(ui, &response);
+                        paint_focus(colors, ui, &response);
                     }
                     if response.clicked() {
                         self.set_screen(screen);
@@ -597,6 +621,7 @@ impl LauncherApp {
             Screen::NodeDashboard => {
                 i32::try_from(node_dashboard::FOCUS_TARGETS.len()).unwrap_or(0)
             }
+            Screen::Settings => 2,
             _ => 0,
         };
         let total = nav_len + active_len;
@@ -618,11 +643,13 @@ impl LauncherApp {
         next.rem_euclid(total.max(1)) as usize
     }
 
-    /// Обрабатывает Tab/Shift+Tab/Enter. Возвращает сдвиг фокуса и флаг активации.
+    /// Обрабатывает Tab/Shift+Tab/Enter/Esc. Возвращает сдвиг фокуса, флаг
+    /// активации и флаг отмены (возврат на Home с затиранием секретов).
     /// `consume_activation = false` оставляет Enter/Space полям ввода текста.
-    fn keyboard_input(ui: &mut Ui, consume_activation: bool) -> (i32, bool) {
+    fn keyboard_input(ui: &mut Ui, consume_activation: bool) -> (i32, bool, bool) {
         let mut tab = 0;
         let mut enter = false;
+        let mut escape = false;
         ui.input_mut(|input| {
             input.events.retain(|event| {
                 if let Event::Key {
@@ -642,26 +669,17 @@ impl LauncherApp {
                             enter = true;
                             return false;
                         }
+                        EguiKey::Escape => {
+                            escape = true;
+                            return false;
+                        }
                         _ => {}
                     }
                 }
                 true
             });
         });
-        (tab, enter)
-    }
-
-    fn paint_focus(&self, ui: &Ui, response: &egui::Response) {
-        let colors = match self.theme() {
-            Theme::Dark => tokens::DARK,
-            Theme::Light => tokens::LIGHT,
-        };
-        ui.painter().rect_stroke(
-            response.rect,
-            CornerRadius::same(u8::try_from(tokens::radius::SM).unwrap_or(u8::MAX)),
-            Stroke::new(2.0, token_color(colors.focus_ring)),
-            egui::StrokeKind::Outside,
-        );
+        (tab, enter, escape)
     }
 
     fn sync_panels(&mut self) {
@@ -695,7 +713,7 @@ impl LauncherApp {
                     if let Some(account) = self.wallet.accounts.first() {
                         if let Ok(Some(balance)) = self.node.balance(&account.address) {
                             ui.label(lookup(locale, Key::DashboardBalance));
-                            ui.monospace(balance.to_string());
+                            ui.monospace(format::format_integer(balance, locale));
                         }
                         match self.node.history(&account.address) {
                             Ok(entries) => {
@@ -704,7 +722,10 @@ impl LauncherApp {
                                     ui.horizontal(|ui| {
                                         ui.monospace(hex::encode(tx_hash));
                                         ui.monospace(receipt.status.to_string());
-                                        ui.monospace(receipt.gas_used.to_string());
+                                        ui.monospace(format::format_integer(
+                                            u128::from(receipt.gas_used),
+                                            locale,
+                                        ));
                                     });
                                 }
                             }
@@ -736,11 +757,17 @@ impl LauncherApp {
             }
             screen => self.render_unavailable(ui, screen),
         }
-        if self.config_error {
-            ui.colored_label(
-                token_color(colors.error),
-                lookup(self.locale(), Key::CommonError),
-            );
+        if self.config_error
+            && state_view::draw_state(
+                ui,
+                self.locale(),
+                colors,
+                StateKind::Error { retry: true },
+                None,
+                false,
+            )
+        {
+            self.persist();
         }
     }
 
@@ -760,20 +787,32 @@ impl LauncherApp {
                 ui.label(lookup(locale, *key));
             }
         }
-        ui.colored_label(
-            token_color(colors.warn),
-            lookup(locale, Key::CommonUnavailable),
+        state_view::draw_state(
+            ui,
+            locale,
+            colors,
+            StateKind::Unavailable,
+            Some(Key::CommonStageNote),
+            false,
         );
-        ui.label(lookup(locale, Key::CommonStageNote));
     }
 
     fn render_settings(&mut self, ui: &mut Ui) {
         let locale = self.locale();
+        let colors = match self.theme() {
+            Theme::Dark => tokens::DARK,
+            Theme::Light => tokens::LIGHT,
+        };
+        let focused = self.focus.saturating_sub(Screen::ALL.len());
         ui.heading(lookup(locale, Key::SettingsTitle));
         ui.label(lookup(locale, Key::SettingsLanguage));
         ui.horizontal(|ui| {
             for available in Locale::ALL {
-                if ui.button(available.code()).clicked() {
+                let response = ui.button(available.code());
+                if focused == 0 && *available == locale {
+                    paint_focus(colors, ui, &response);
+                }
+                if response.clicked() {
                     self.set_locale(*available);
                 }
             }
@@ -785,12 +824,26 @@ impl LauncherApp {
                     Theme::Dark => Key::SettingsThemeDark,
                     Theme::Light => Key::SettingsThemeLight,
                 };
-                if ui.button(lookup(locale, key)).clicked() {
+                let response = ui.button(lookup(locale, key));
+                if focused == 1 && *theme == self.theme() {
+                    paint_focus(colors, ui, &response);
+                }
+                if response.clicked() {
                     self.set_theme(*theme);
                 }
             }
         });
     }
+}
+
+/// Рисует видимый focus ring из токенов темы на активном интерактиве.
+pub(crate) fn paint_focus(colors: tokens::ColorTokens, ui: &Ui, response: &egui::Response) {
+    ui.painter().rect_stroke(
+        response.rect,
+        CornerRadius::same(u8::try_from(tokens::radius::SM).unwrap_or(u8::MAX)),
+        Stroke::new(2.0, token_color(colors.focus_ring)),
+        egui::StrokeKind::Outside,
+    );
 }
 
 impl eframe::App for LauncherApp {

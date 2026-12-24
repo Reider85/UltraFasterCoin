@@ -61,8 +61,8 @@ axe-core гейт web-SPA (`tools/explorer`) подключён в CI после
 
 ## egui launcher (P0-13)
 
-Бинар `ufc-launcher` — скелет desktop-лаунчера: навигация Home, Wallet,
-Node Dashboard, Agent Activity и Settings. Запуск:
+Бинар `ufc-launcher` — desktop-лаунчер: навигация Home, Wallet,
+New transaction, Node Dashboard, Agent Activity и Settings. Запуск:
 
 ```text
 cargo run -p ufc-ui --bin ufc-launcher
@@ -144,17 +144,69 @@ DAG-раунды, сертификаты и комитет помечены `com
 на Stage 1 (инв. #29). Сквозной цикл wallet → build → sign → submit → receipt →
 баланс покрыт `tests/embedded_regtest.rs`.
 
+### UX-доводка клиента (P1-15, UFC-182)
+
+- **Карта экранов клиента** (egui `ufc-launcher`):
+
+  | Экран | Данные Stage 1 | Источник |
+  |---|---|---|
+  | Home | навигация, обзор | `launcher.rs` |
+  | Wallet | реальные BIP-39/44 + bech32, keystore | `ufc-wallet` |
+  | New transaction | offline sign → verify → export/import | `ufc-core` + `ufc-wallet` |
+  | Node Dashboard | in-process regtest: receipt/балансы/история | `ufc-node` (lib) |
+  | Agent Activity | `unavailable` | — |
+  | Settings | локаль en/ru/zh, тема dark/light | `i18n`, `tokens` |
+
+  Web-SPA (`tools/explorer/`): `/tx/inspect` декодирует канонические байты с
+  golden-паритетом Rust ↔ TS; остальные роуты — честные `unavailable` (P0-14).
+
+- **Честная доступность по стадиям** (инвариант #29):
+
+  | Возможность | Stage 1 | Когда появится |
+  |---|---|---|
+  | Keystore, HD, bech32, offline tx | доступно | — |
+  | Embedded regtest, receipt/балансы | доступно | — |
+  | `/tx/inspect` (декод), sign→verify офлайн | доступно | — |
+  | Верификация подписи в браузере | `unavailable` | Stage 5 (UFC-097) |
+  | DAG-раунды, сертификаты | `unavailable` | Stage 2/3 (UFC-039..055) |
+  | Комитет, валидаторы, стейкинг | `unavailable` | Stage 3/6 (UFC-046, UFC-103) |
+  | Explorer по rounds/certs/batches, agent console, faucet | `unavailable` | Stage 5 (UFC-095..098) |
+  | Персистентность state/receipts (RocksDB) | `unavailable` | Stage 4 (UFC-066) |
+  | Подключение к `ufc-api` | `unavailable` | Stage 5 (UFC-079..097) |
+
+- **Единые состояния** (`src/state_view.rs`, web `components/StateView.tsx`):
+  `loading` (только у реальных операций), `error` (типизированная, с retry,
+  где осмысленно — конфиг и повторный старт regtest), `empty`, `unavailable`.
+  Фон состояний — новый токен `surface-muted`; контраст новых пар проверен
+  `tests/wcag_contrast.rs` (отчёт — `docs/wcag-contrast.md`).
+- **Клавиатурный обход без мыши**: `Tab` / `Shift+Tab` проходят по пунктам
+  навигации и контролам Wallet, New transaction, Node Dashboard и Settings;
+  `Enter` / `Space` активируют выбранный элемент (в текстовых полях остаются
+  вводом); `Esc` возвращает на Home и затирает секреты tx-builder. Видимый
+  focus ring рисуется на всех интерактивах из `colors.focus_ring`. Потоки
+  проверены симуляцией `egui::Context::run_ui` в `tests/{launcher_ui,
+  wallet_client,tx_builder,embedded_regtest}.rs`.
+- **Locale-aware форматы** (`src/format.rs`, web `src/format.ts`): группировка
+  разрядов (`en/zh` — `,`, `ru` — NBSP) и UTC-дата по порядку полей локали;
+  даты на Stage 1 не отображаются (хелпер для данных API Stage 2+),
+  `TODO(ADR-0013 amendment)` до подключения CLDR/ICU.
+
 ### Скриншоты без GUI
 
 `tests/launcher_screenshots.rs` прогоняет тот же UI-код через CPU-растеризатор
-`dream-soft-render` (окно и GPU не нужны), проверяет детерминизм кадра и при
-заданной переменной окружения записывает PNG:
+`dream-soft-render` (окно и GPU не нужны), проверяет детерминизм, непустоту и
+непрозрачность кадра; на Linux дополнительно сверяет пиксели с закоммиченными
+golden. При заданной переменной окружения записывает PNG всех 6 экранов в
+двух темах:
 
 ```text
 UFC_SCREENSHOT_DIR=docs/ui/screenshots cargo test -p ufc-ui --test launcher_screenshots
 ```
 
-Готовые снимки пяти экранов лежат в `docs/ui/screenshots/`.
+Готовые снимки (12 PNG, 6 экранов × dark/light) лежат в `docs/ui/screenshots/`;
+скриншоты `/tx/inspect` (2 темы × пустая форма/декод) — в
+`docs/ui/screenshots/web/` и проверяются в CI-джобе `web` (`npm run
+screenshots`, `UPDATE_WEB_SCREENSHOTS=1` для регенерации).
 
 ### Ограничения a11y
 

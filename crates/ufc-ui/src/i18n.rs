@@ -40,6 +40,8 @@ pub enum Key {
     AppTitle,
     /// `common.cancel`.
     CommonCancel,
+    /// `common.empty`.
+    CommonEmpty,
     /// `common.error`.
     CommonError,
     /// `common.loading`.
@@ -428,6 +430,7 @@ impl Key {
         Key::AppStage0,
         Key::AppTitle,
         Key::CommonCancel,
+        Key::CommonEmpty,
         Key::CommonError,
         Key::CommonLoading,
         Key::CommonOk,
@@ -627,6 +630,7 @@ impl Key {
             Key::AppStage0 => "app.stage0",
             Key::AppTitle => "app.title",
             Key::CommonCancel => "common.cancel",
+            Key::CommonEmpty => "common.empty",
             Key::CommonError => "common.error",
             Key::CommonLoading => "common.loading",
             Key::CommonOk => "common.ok",
@@ -826,6 +830,7 @@ const EN: &[(&str, &str)] = &[
     ("app.stage0", "Stage 0 — foundation in development"),
     ("app.title", "UltraFasterCoin"),
     ("common.cancel", "Cancel"),
+    ("common.empty", "Nothing to show yet"),
     ("common.error", "Error"),
     ("common.loading", "Loading…"),
     ("common.ok", "OK"),
@@ -1116,6 +1121,7 @@ const RU: &[(&str, &str)] = &[
     ("app.stage0", "Stage 0 — фундамент в разработке"),
     ("app.title", "UltraFasterCoin"),
     ("common.cancel", "Отмена"),
+    ("common.empty", "Пока нечего показывать"),
     ("common.error", "Ошибка"),
     ("common.loading", "Загрузка…"),
     ("common.ok", "ОК"),
@@ -1433,6 +1439,7 @@ const ZH: &[(&str, &str)] = &[
     ("app.stage0", "阶段 0 — 基础开发中"),
     ("app.title", "UltraFasterCoin"),
     ("common.cancel", "取消"),
+    ("common.empty", "暂无内容"),
     ("common.error", "错误"),
     ("common.loading", "加载中…"),
     ("common.ok", "确定"),

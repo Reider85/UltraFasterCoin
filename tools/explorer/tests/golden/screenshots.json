@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "platforms": {
+    "win32": {
+      "tx-inspect-dark.png": "d5dc2491de03d6a23d57223f8c7d95691a14eb6647536362b065424511258721",
+      "tx-inspect-result-dark.png": "60e9909cb3ace50137ae0a854b39ffd7e59a3225460aca7088fbfca760b4b482",
+      "tx-inspect-light.png": "b27376ce3cdae5bbba53ab66bc5c8571a0022d0c5ce136801ba4473dc23eb43b",
+      "tx-inspect-result-light.png": "7a633e02b406e7708290d479aa546f34009846628a22b42f1ccd2b2f6116a7a5"
+    }
+  }
+}
