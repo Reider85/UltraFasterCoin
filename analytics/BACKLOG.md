@@ -39,8 +39,8 @@ Strangecoin»).
 | Stage 9 — Security, formal verification, audit | UFC-148..159 | 12 | 2 |
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
-| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 2 |
-| **Всего** | UFC-001..182 | **182** | **58** |
+| UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 3 |
+| **Всего** | UFC-001..182 | **182** | **59** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -50,13 +50,13 @@ UI-фундамент вынесен из Stage 5 в Stage 0 (см. `analytics/p
 UFC-174 — `DONE (P0-11)`; UFC-175 — `DONE (P0-12)`; UFC-176 — `DONE (P0-13)`;
 UFC-177 — `DONE (P0-14)`. UI-клиент вынесен из Stage 5 в Stage 1
 (`analytics/prompt-stage1.md` §2): UFC-178 — `DONE (P1-11)`, UFC-179 —
-`DONE (P1-12)`, UFC-180..182 — `TODO` (P1-13..P1-15). UFC-095..098 остаются
-`TODO` (Stage 5).
+`DONE (P1-12)`, UFC-180 — `DONE (P1-13)`, UFC-181..182 — `TODO` (P1-14..P1-15).
+UFC-095..098 остаются `TODO` (Stage 5).
 
 В счётчиках Stage 1–9, сквозных треков и UI-клиента учтены фактически закрытые
 задачи (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
-`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178..179`, P1-11..P1-12), даже если
-остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 58/182.
+`UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178..180`, P1-11..P1-13), даже если
+остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 59/182.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -601,7 +601,7 @@ axe-core в headless Chromium на всех роутах в двух темах 
 |------|--------|-------|--------------|---------------------|--------|
 | UFC-178 | UI: wallet-клиент на реальных примитивах `ufc-wallet`/`ufc-core` (создание/открытие keystore, BIP-39/44 HD, bech32 HRP ufc1/tufc1/rufc1, изоляция AgentKeystore, honest unavailable) | ui | UFC-176 | ADR-0013; инв. 15/24/29 | DONE (P1-11) |
 | UFC-179 | UI: offline tx-builder (сборка, подпись, verify, экспорт/импорт канонических байтов, replay-предупреждение) | ui | UFC-178, UFC-033 | Инв. 2/11; ADR-0013 | DONE (P1-12) |
-| UFC-180 | UI: embedded regtest-режим (`ufc-node` in-process, receipt/балансы, rounds/certs — honest unavailable) | ui | UFC-179, UFC-037 | ADR-0013; инв. 29 | TODO |
+| UFC-180 | UI: embedded regtest-режим (`ufc-node` in-process, receipt/балансы, rounds/certs — honest unavailable) | ui | UFC-179, UFC-037 | ADR-0013; инв. 29 | DONE (P1-13) |
 | UFC-181 | UI: web-SPA tx-inspector (канонический декодер, golden-паритет Rust ↔ TS) | ui | UFC-033, UFC-177 | Инв. 11/29; ADR-0013 | TODO |
 | UFC-182 | UI: UX/a11y/i18n доводка клиента + скриншоты | ui | UFC-178..181 | Инв. 28/29; ADR-0013 | TODO |
 
@@ -653,6 +653,29 @@ display `txid = blake3(canonical)`, `sign → verify` roundtrip, экспорт 
 ошибки формы/replay, битый импорт, клавиатура/изоляция секретов). Честные
 переносы (инв. #29): автоматический nonce из состояния цепи и подача tx в
 regtest-ноду → P1-13 (UFC-180); DA-механизм blob → Stage 8 (UFC-131).
+
+Сверка P1-13 (нового UFC ID сверх UFC-180 не вводится): `ufc-ui` получил
+зависимость `ufc-node` как библиотеки (ARCHITECT §9.1, `cargo tree` без циклов
+и без `ufc-api`). В `ufc-node/src/regtest.rs` — профиль `RegtestNode` поверх
+`RegtestExecutor`: старт с обязательной сверкой `EXPECTED_GENESIS_HASH`
+(`verify_startup_genesis`, инв. #10; `UFC_GENESIS_PATH`), явная dev-аллокация
+баланса выбранного HD-аккаунта отдельным блоком (`RegtestExecutor::allocate_dev_funds`,
+`DEV_FUND_AMOUNT`, `TODO(ADR-0019 amendment)`, не эмиссия сети), подача
+подписанной tx, `receipt_by_hex`, `balance`, `history` по адресу, graceful
+`stop`. События ноды — типизированный EventBus (`mpsc`, без Mutex-polling) +
+структурированный `tracing::info!`, без парсинга stdout. `config/genesis.json`
+имеет `chain_id = 2` (`tufc1`): при старте кошелёк и tx-builder синхронизируют
+сеть с нодой, несовпадение `chain_id`/HRP → типизированная ошибка. Экран Node
+Dashboard (`ufc-ui/src/node_dashboard.rs`) показывает статус, chain_id, genesis
+hash, счётчики блоков/tx, state root, receipt `{ gas_used, logs, status }`,
+балансы и историю по адресу; раунды/сертификаты/комитет и потеря состояния при
+остановке — честные `common.unavailable` / предупреждение из i18n en/ru/zh
+(инв. #29). Клавиатура Tab/Shift+Tab/Enter с видимым focus ring,
+`tests/embedded_regtest.rs` (3 теста: полный цикл wallet → build → sign →
+submit → receipt → баланс, дашборд в egui-кадре, typed-ошибки генезиса/chain_id),
+i18n parity, WCAG AA и `key_isolation` green. Честные переносы (инв. #29):
+DAG-раунды/сертификаты/комитет — Stage 2/3, персистентность — Stage 4,
+полная экономика/faucet — Stage 6.
 
 ---
 

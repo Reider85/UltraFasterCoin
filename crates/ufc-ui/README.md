@@ -103,9 +103,9 @@ cargo run -p ufc-ui --bin ufc-launcher
   (`UFC_WALLET_KEYSTORE`, иначе `~/.config/ufc/agent-wallet.keystore`), мнемоника
   (`bip32::Mnemonic`, zeroize в `Drop`) и пароли (`zeroize`) затираются после
   операции и не попадают в конфиг, логи или `Debug` (`tests/wallet_client.rs`);
-- честность (инв. #29): баланс и история показывают `common.unavailable` +
-  `wallet.stage-note` (сеть/API появятся в Stage 2+/P1-13), никаких выдуманных
-  сумм и транзакций.
+- честность (инв. #29): до запуска embedded-ноды баланс и история показывают
+  `common.unavailable` + `wallet.stage-note`, никаких выдуманных сумм и
+  транзакций; при работающей локальной ноде — реальные данные из state.
 
 ### Offline tx-builder (P1-12, UFC-179)
 
@@ -125,6 +125,24 @@ cargo run -p ufc-ui --bin ufc-launcher
   ключ затирается при уходе с экрана, секреты не попадают в конфиг, логи и
   `Debug` (инв. #15/#24). Golden `tests/golden/tx_builder.json` фиксирует
   `txid` на стабильном наборе полей.
+
+### Embedded regtest (P1-13, UFC-180)
+
+Экран Node Dashboard подключает `ufc-node` как библиотеку (ARCHITECT §9.1,
+`cargo tree` без циклов и без `ufc-api`): single-validator регтест работает
+in-process, без сети и DAG (Stage 2/3). При старте сверяется
+`EXPECTED_GENESIS_HASH` (`UFC_GENESIS_PATH` или `config/genesis.json`,
+инв. #10); `chain_id` из генезиса (в fixture P0-05 — `2`, HRP `tufc1`)
+синхронизирует сеть кошелька и tx-builder, несовпадение даёт типизированную
+ошибку. Для подписи транзакций клиентским HD-аккаунтом применяется явная
+`dev`-аллокация регтеста отдельным блоком (`DEV_FUND_AMOUNT`, не эмиссия сети,
+`TODO(ADR-0019 amendment)`), при этом балансы, receipt'ы и история берутся
+только из реального state ноды. События ноды публикуются типизированным
+EventBus и структурированным `tracing::info!` (не парсинг stdout).
+DAG-раунды, сертификаты и комитет помечены `common.unavailable` (Stage 2/3);
+при остановке показывается явное предупреждение об отсутствии персистентности
+на Stage 1 (инв. #29). Сквозной цикл wallet → build → sign → submit → receipt →
+баланс покрыт `tests/embedded_regtest.rs`.
 
 ### Скриншоты без GUI
 

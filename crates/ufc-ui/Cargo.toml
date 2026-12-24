@@ -19,6 +19,7 @@ serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 ufc-core = { path = "../ufc-core" }
+ufc-node = { path = "../ufc-node" }
 ufc-wallet = { path = "../ufc-wallet" }
 zeroize.workspace = true
 

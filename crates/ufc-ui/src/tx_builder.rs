@@ -598,8 +598,8 @@ impl TxBuilderPanel {
             payload: encode_tx_payload(&form.payload),
             signature: Vec::new(),
         };
-        let signature = sign_canonical(&signed_bytes(&tx), &secret)
-            .map_err(WalletUiError::Wallet)?;
+        let signature =
+            sign_canonical(&signed_bytes(&tx), &secret).map_err(WalletUiError::Wallet)?;
         let mut signed = tx;
         signed.signature = signature.to_vec();
         let payload = check_tx_shape(&signed)?;

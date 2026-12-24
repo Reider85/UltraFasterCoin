@@ -50,6 +50,16 @@ impl Network {
         }
     }
 
+    /// Сеть по `chain_id` из генезиса (`1/2/3`), для синхронизации с нодой.
+    pub fn from_chain_id(chain_id: u16) -> Option<Self> {
+        match chain_id {
+            1 => Some(Network::Mainnet),
+            2 => Some(Network::Testnet),
+            3 => Some(Network::Regtest),
+            _ => None,
+        }
+    }
+
     /// Сеть адресов (`ufc-wallet/address`).
     pub const fn address_network(self) -> AddressNetwork {
         match self {

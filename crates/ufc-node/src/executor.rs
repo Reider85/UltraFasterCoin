@@ -351,6 +351,44 @@ impl RegtestExecutor {
         &self.blocks
     }
 
+    /// Регтест-фикстура: явная dev-аллокация баланса на адрес аккаунта.
+    ///
+    /// Применяется отдельным блоком (аналог `fixture_genesis` в интеграционных
+    /// тестах P1-10), чтобы локальный кошелёк клиента мог подписывать
+    /// транзакции в in-process регтесте без сети. Экономика стейкинга/эмиссии
+    /// и faucet — Stage 6 (`TODO(ADR-0019 amendment)`, инвариант #29).
+    pub fn allocate_dev_funds(
+        &mut self,
+        address: &Hash,
+        amount: u128,
+    ) -> Result<Hash, ExecutorError> {
+        let old = self.state.account(address);
+        let balance = old
+            .as_ref()
+            .map(|account| account.balance)
+            .unwrap_or(0)
+            .checked_add(amount)
+            .ok_or(RulesError::ArithmeticOverflow {
+                field: "dev_allocation.balance",
+            })?;
+        let nonce = old.as_ref().map(|account| account.nonce).unwrap_or(0);
+        let mut block = Block {
+            format_version: FORMAT_VERSION,
+            state_root: EMPTY_HASH,
+            ops: vec![account_op(
+                *address,
+                old.clone(),
+                updated_account(old, balance, nonce),
+            )],
+            receipts: Vec::new(),
+        };
+        let applied = self.state.apply_block(&block)?;
+        block.state_root = applied.state_root;
+        self.state = applied.state;
+        self.blocks.push((EMPTY_HASH, block));
+        Ok(self.state.root())
+    }
+
     /// Обратный ход последнего блока.
     pub fn unapply_last(&mut self) -> Result<(), ExecutorError> {
         let (txid, block) = self.blocks.pop().ok_or(ExecutorError::NotImplemented {

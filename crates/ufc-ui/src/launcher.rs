@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
 use crate::i18n::{lookup, Key, Locale};
+use crate::node_dashboard::{self, NodePanel};
 use crate::tokens;
 use crate::tx_builder::{self, TxBuilderPanel};
 use crate::wallet::{self, FocusSlot, WalletPanel};
@@ -64,7 +65,7 @@ pub enum Screen {
     Wallet,
     /// Offline-конструктор транзакций (P1-12, UFC-179).
     NewTransaction,
-    /// Панель узла (данных нет — honest stub).
+    /// Панель узла (embedded single-validator regtest, P1-13/UFC-180).
     NodeDashboard,
     /// Активность агента (данных нет — honest stub).
     AgentActivity,
@@ -217,7 +218,39 @@ impl Screen {
                 Key::CommonStageNote,
             ],
             Screen::NodeDashboard => &[
+                Key::DashboardTitle,
                 Key::DashboardStatus,
+                Key::DashboardStatusRunning,
+                Key::DashboardStatusStopped,
+                Key::DashboardStart,
+                Key::DashboardStop,
+                Key::DashboardChainId,
+                Key::DashboardGenesisHash,
+                Key::DashboardBlocks,
+                Key::DashboardTxs,
+                Key::DashboardStateRoot,
+                Key::DashboardDevAllocation,
+                Key::DashboardDevAllocationNote,
+                Key::DashboardSubmit,
+                Key::DashboardTxidLookup,
+                Key::DashboardReceipt,
+                Key::DashboardReceiptStatus,
+                Key::DashboardReceiptGas,
+                Key::DashboardReceiptLogs,
+                Key::DashboardReceiptNotFound,
+                Key::DashboardBalance,
+                Key::DashboardHistory,
+                Key::DashboardAddress,
+                Key::DashboardStateLossWarning,
+                Key::DashboardStageNote,
+                Key::DashboardSubmitted,
+                Key::DashboardErrorNotRunning,
+                Key::DashboardErrorNothingSigned,
+                Key::DashboardErrorChainMismatch,
+                Key::DashboardErrorAddressNetwork,
+                Key::DashboardErrorInvalidTxid,
+                Key::DashboardErrorInvalidAddress,
+                Key::DashboardErrorNode,
                 Key::DashboardRounds,
                 Key::DashboardCertificates,
                 Key::DashboardCommittee,
@@ -353,6 +386,8 @@ pub struct LauncherApp {
     pub wallet: WalletPanel,
     /// Offline-конструктор транзакций (P1-12, UFC-179).
     pub tx_builder: TxBuilderPanel,
+    /// Embedded single-validator regtest (P1-13, UFC-180).
+    pub node: NodePanel,
 }
 
 impl LauncherApp {
@@ -367,6 +402,7 @@ impl LauncherApp {
             config_error: false,
             wallet: WalletPanel::new(wallet::default_keystore_path()),
             tx_builder: TxBuilderPanel::new(wallet::default_keystore_path()),
+            node: NodePanel::new(),
         }
     }
 
@@ -486,6 +522,10 @@ impl LauncherApp {
                 .get(screen_index)
                 .copied()
                 .is_some_and(tx_builder::FocusSlot::is_text_input),
+            Screen::NodeDashboard => {
+                node_dashboard::FOCUS_TARGETS.get(screen_index).copied()
+                    == Some(node_dashboard::FocusSlot::Lookup)
+            }
             _ => false,
         };
         let (tab, enter) = Self::keyboard_input(ui, !text_focused);
@@ -508,10 +548,18 @@ impl LauncherApp {
                             self.tx_builder.activate(*slot, locale);
                         }
                     }
+                    Screen::NodeDashboard => {
+                        if let Some(slot) = node_dashboard::FOCUS_TARGETS.get(self.focus - nav_len)
+                        {
+                            self.node.activate(*slot, &self.wallet, &self.tx_builder);
+                            self.sync_node_network();
+                        }
+                    }
                     _ => {}
                 }
             }
         }
+        self.sync_panels();
 
         let locale = self.locale();
         let colors = match self.theme() {
@@ -546,6 +594,9 @@ impl LauncherApp {
         let active_len = match self.screen {
             Screen::Wallet => i32::try_from(self.wallet.focus_targets().len()).unwrap_or(0),
             Screen::NewTransaction => i32::try_from(tx_builder::FOCUS_TARGETS.len()).unwrap_or(0),
+            Screen::NodeDashboard => {
+                i32::try_from(node_dashboard::FOCUS_TARGETS.len()).unwrap_or(0)
+            }
             _ => 0,
         };
         let total = nav_len + active_len;
@@ -613,8 +664,24 @@ impl LauncherApp {
         );
     }
 
-    fn render_screen(&mut self, ui: &mut Ui, colors: tokens::ColorTokens) {
+    fn sync_panels(&mut self) {
         self.tx_builder.set_network(self.wallet.network);
+        self.tx_builder.set_keystore_path(self.wallet.path.clone());
+        if self.node.is_running() && !self.wallet.accounts.is_empty() {
+            self.node.sync_dev_funding(&self.wallet.accounts, 0);
+        }
+    }
+
+    fn sync_node_network(&mut self) {
+        if let Some(network) = self.node.network() {
+            self.wallet.set_network(network);
+            self.tx_builder.set_network(network);
+        }
+    }
+
+    fn render_screen(&mut self, ui: &mut Ui, colors: tokens::ColorTokens) {
+        self.sync_panels();
+        let locale = self.locale();
         match self.screen {
             Screen::Settings => self.render_settings(ui),
             Screen::Wallet => {
@@ -623,8 +690,28 @@ impl LauncherApp {
                 } else {
                     None
                 };
-                let locale = self.locale();
                 self.wallet.draw(ui, locale, colors, focused);
+                if self.node.is_running() {
+                    if let Some(account) = self.wallet.accounts.first() {
+                        if let Ok(Some(balance)) = self.node.balance(&account.address) {
+                            ui.label(lookup(locale, Key::DashboardBalance));
+                            ui.monospace(balance.to_string());
+                        }
+                        match self.node.history(&account.address) {
+                            Ok(entries) => {
+                                ui.label(lookup(locale, Key::WalletHistory));
+                                for (tx_hash, receipt) in entries {
+                                    ui.horizontal(|ui| {
+                                        ui.monospace(hex::encode(tx_hash));
+                                        ui.monospace(receipt.status.to_string());
+                                        ui.monospace(receipt.gas_used.to_string());
+                                    });
+                                }
+                            }
+                            Err(error) => self.node.record_error(error),
+                        }
+                    }
+                }
             }
             Screen::NewTransaction => {
                 let focused = if self.focus >= Screen::ALL.len() {
@@ -634,8 +721,18 @@ impl LauncherApp {
                 } else {
                     None
                 };
-                let locale = self.locale();
                 self.tx_builder.draw(ui, locale, colors, focused);
+            }
+            Screen::NodeDashboard => {
+                let focused = if self.focus >= Screen::ALL.len() {
+                    node_dashboard::FOCUS_TARGETS
+                        .get(self.focus - Screen::ALL.len())
+                        .copied()
+                } else {
+                    None
+                };
+                self.node
+                    .draw(ui, locale, colors, focused, &self.wallet, &self.tx_builder);
             }
             screen => self.render_unavailable(ui, screen),
         }

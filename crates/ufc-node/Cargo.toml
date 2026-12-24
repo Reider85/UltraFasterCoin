@@ -12,6 +12,7 @@ ufc-vm-wasm = { path = "../ufc-vm-wasm" }
 ufc-net = { path = "../ufc-net" }
 ufc-storage = { path = "../ufc-storage" }
 ufc-wallet = { path = "../ufc-wallet" }
+hex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
