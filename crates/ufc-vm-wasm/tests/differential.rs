@@ -1129,7 +1129,11 @@ fn corpus() -> Vec<Case> {
         label: "host_weight_out_of_gas",
         code: fixture("write_then_hash"),
         input: Vec::new(),
-        gas_limit: 250,
+        // 200 (storage_write) + 30 (blake3) + инструкции; таблицы fuel у wasmi
+        // и wasmtime различаются (COMPARE_GAS_USED = false), поэтому лимит
+        // выбран вне зоны расхождения: оба движка обязаны дать OutOfGas и
+        // откатить буферизованную запись на всех трёх ОС (UFC-005).
+        gas_limit: 215,
         static_context: false,
     });
     cases.push(Case {

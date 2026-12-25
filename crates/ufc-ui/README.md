@@ -204,7 +204,11 @@ UFC_SCREENSHOT_DIR=docs/ui/screenshots cargo test -p ufc-ui --test launcher_scre
 ```
 
 Готовые снимки (12 PNG, 6 экранов × dark/light) лежат в `docs/ui/screenshots/`;
-скриншоты `/tx/inspect` (2 темы × пустая форма/декод) — в
+они сгенерированы на `ubuntu-latest` (каноническая платформа пиксельного
+golden-gate, который включён только на Linux) — запуск с
+`UFC_SCREENSHOT_DIR` на Windows/macOS создаёт локальные превью, которые
+могут отличаться растеризацией текста и не подходят для обновления goldens.
+Скриншоты `/tx/inspect` (2 темы × пустая форма/декод) — в
 `docs/ui/screenshots/web/` и проверяются в CI-джобе `web` (`npm run
 screenshots`, `UPDATE_WEB_SCREENSHOTS=1` для регенерации).
 

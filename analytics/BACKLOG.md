@@ -128,6 +128,21 @@ UFC-005, UFC-182): падение шага `Clippy` только на `check (ub
 Исправлено обёрткой `BufReader` и явным `.expect`; проверено кросс-таргетной
 компиляцией `x86_64-unknown-linux-gnu` с `-D warnings`.
 
+Сверка CI (фикс джобов run 51626628305 / 51821668617, коммит `bfac121` и
+последующий фикс; новых ID не вводится — UFC-005, UFC-037, UFC-182):
+1) после `bfac121` шаг `Clippy` на `ubuntu-latest` стал зелёным, но вскрылся
+шаг `Test`: `02-Wallet-dark.png: расхождение с golden-скриншотом` — 12 PNG в
+`docs/ui/screenshots/` были побайтово сгенерированы на Windows, тогда как
+пиксельный golden-gate включён только на Linux (`#[cfg(target_os = "linux")]`)
+и отличается растеризацией текста. Golden перегенерированы на `ubuntu-latest`;
+каноническая платформа зафиксирована в `crates/ufc-ui/README.md`.
+2) следующим замаскированным отказом на Ubuntu стал differential-кейс
+`host_weight_out_of_gas` (`crates/ufc-vm-wasm/tests/differential.rs`): при
+`gas_limit = 250` расхождение таблиц fuel wasmi/wasmtime (правило
+`COMPARE_GAS_USED = false`) выводило кейс на границу — на Windows оба движка
+давали `OutOfGas`, на Ubuntu wasmtime укладывался в 240 gas. Лимит перенесён
+на 215 (вне зоны расхождения), проверка отката буферизованной записи сохранена.
+
 ---
 
 ## Stage 1 — Ядро + WASM VM + SMT state (single-validator)
