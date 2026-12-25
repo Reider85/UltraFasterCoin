@@ -611,23 +611,6 @@ fn register(linker: &mut Linker<HostCtx>) -> Result<(), VmError> {
     Ok(())
 }
 
-fn host_triple() -> &'static str {
-    match (std::env::consts::ARCH, std::env::consts::OS) {
-        ("x86_64", "windows") => {
-            if cfg!(target_env = "gnu") {
-                "x86_64-pc-windows-gnu"
-            } else {
-                "x86_64-pc-windows-msvc"
-            }
-        }
-        ("x86_64", "linux") => "x86_64-unknown-linux-gnu",
-        ("x86_64", "macos") => "x86_64-apple-darwin",
-        ("aarch64", "linux") => "aarch64-unknown-linux-gnu",
-        ("aarch64", "macos") => "aarch64-apple-darwin",
-        other => panic!("unsupported host for differential test: {other:?}"),
-    }
-}
-
 #[derive(Debug, Clone)]
 struct WasmtimeExecutor {
     engine: Engine,
@@ -637,11 +620,7 @@ struct WasmtimeExecutor {
 impl WasmtimeExecutor {
     fn new() -> Self {
         let mut config = Config::new();
-        // Явная цель отключает host-inferred CPU features: иначе fuel-метринг
-        // Cranelift зависит от процессора раннера и расходится между ОС.
         config
-            .target(host_triple())
-            .unwrap()
             .consume_fuel(true)
             .cranelift_opt_level(OptLevel::None)
             .wasm_multi_memory(false)
@@ -1150,7 +1129,11 @@ fn corpus() -> Vec<Case> {
         label: "host_weight_out_of_gas",
         code: fixture("write_then_hash"),
         input: Vec::new(),
-        gas_limit: 250,
+        // 200 (storage_write) + 30 (blake3) + инструкции; таблицы fuel у wasmi
+        // и wasmtime различаются (COMPARE_GAS_USED = false), поэтому лимит
+        // выбран вне зоны расхождения: оба движка обязаны дать OutOfGas и
+        // откатить буферизованную запись на всех трёх ОС (UFC-005).
+        gas_limit: 215,
         static_context: false,
     });
     cases.push(Case {
