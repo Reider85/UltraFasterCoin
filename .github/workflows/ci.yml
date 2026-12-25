@@ -40,6 +40,15 @@ jobs:
 
       - name: Test
         run: cargo test --all
+        env:
+          UFC_SCREENSHOT_DIR: ${{ runner.temp }}/ufc-screenshots
+
+      - name: Upload Linux launcher screenshots
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-launcher-screenshots
+          path: ${{ runner.temp }}/ufc-screenshots/*.png
 
       - name: Documentation
         run: cargo doc --no-deps
