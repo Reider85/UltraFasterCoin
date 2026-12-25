@@ -12,6 +12,8 @@ use std::collections::hash_map::DefaultHasher;
 use std::env;
 use std::fs;
 use std::hash::{Hash, Hasher};
+#[cfg(target_os = "linux")]
+use std::io::BufReader;
 use std::path::Path;
 
 use dream_soft_render::egui_adapter::RenderFrame;
@@ -61,9 +63,11 @@ fn write_png(path: &Path, rgba: &[u8]) {
 
 #[cfg(target_os = "linux")]
 fn read_png(path: &Path) -> Vec<u8> {
-    let decoder = Decoder::new(fs::File::open(path).expect("golden screenshot readable"));
+    let decoder = Decoder::new(BufReader::new(
+        fs::File::open(path).expect("golden screenshot readable"),
+    ));
     let mut reader = decoder.read_info().expect("golden png header");
-    let mut buffer = vec![0; reader.output_buffer_size()];
+    let mut buffer = vec![0; reader.output_buffer_size().expect("golden png buffer size")];
     let info = reader.next_frame(&mut buffer).expect("golden png frame");
     assert_eq!(info.width as usize, WIDTH, "{path:?}: ширина");
     assert_eq!(info.height as usize, HEIGHT, "{path:?}: высота");

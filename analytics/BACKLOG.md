@@ -119,6 +119,15 @@ UFC-005, UFC-018): шаг `Build fuzz targets` в `.github/workflows/ci.yml`
 только nightly. Падение матрицы `check` из-за `clippy::manual_option_zip` в
 `ufc-vm-wasm/src/host.rs` закрыто коммитом `d91ff68` (P1-04, замена на `.ok().zip`).
 
+Сверка CI (фикс джоба run 51603932409, коммит `6ccdcba`; новых ID не вводится —
+UFC-005, UFC-182): падение шага `Clippy` только на `check (ubuntu-latest)`
+вызвано Linux-веткой `#[cfg(target_os = "linux")]` в
+`crates/ufc-ui/tests/launcher_screenshots.rs`: `png::Decoder::new` требует
+`BufRead + Seek` (передан `fs::File` без `BufReader`), а
+`reader.output_buffer_size()` возвращает `Option<usize>` в `png 0.18.1`.
+Исправлено обёрткой `BufReader` и явным `.expect`; проверено кросс-таргетной
+компиляцией `x86_64-unknown-linux-gnu` с `-D warnings`.
+
 ---
 
 ## Stage 1 — Ядро + WASM VM + SMT state (single-validator)
