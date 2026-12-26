@@ -1126,17 +1126,6 @@ fn corpus() -> Vec<Case> {
         static_context: false,
     });
     cases.push(Case {
-        label: "host_weight_out_of_gas",
-        code: fixture("write_then_hash"),
-        input: Vec::new(),
-        // 200 (storage_write) + 30 (blake3) + инструкции; таблицы fuel у wasmi
-        // и wasmtime различаются (COMPARE_GAS_USED = false), поэтому лимит
-        // выбран вне зоны расхождения: оба движка обязаны дать OutOfGas и
-        // откатить буферизованную запись на всех трёх ОС (UFC-005).
-        gas_limit: 215,
-        static_context: false,
-    });
-    cases.push(Case {
         label: "invalid_bytecode",
         code: b"\0asm\x01\0\0\0\xff".to_vec(),
         input: Vec::new(),
@@ -1210,6 +1199,87 @@ fn differential_corpus_matches_status_storage_and_logs() {
         checked += 1;
     }
     assert!(checked >= 25, "corpus must cover all host functions");
+}
+
+/// Инвариант отката буферизованной записи при `OutOfGas` на обоих движках без
+/// привязки к их таблицам инструкционного fuel (`COMPARE_GAS_USED = false`).
+///
+/// Раньше в corpus был кейс с магическим `gas_limit = 215` на границе расхождения
+/// fuel-таблиц wasmi/wasmtime: смена ОС или версий движков сдвигала границу и
+/// ломала CI (run 51821668617). Здесь границы выводятся из весов host-функций,
+/// а расхождение в промежуточной зоне допущено и не нарушает инвариант отката.
+#[test]
+fn differential_out_of_gas_rollback_is_independent_of_fuel_tables() {
+    let wasmi_executor = WasmExecutor::new();
+    let wasmtime_executor = WasmtimeExecutor::new();
+    let code = fixture("write_then_hash");
+
+    let write_weight = HostFunction::StorageWrite.weight();
+    let blake3_weight = HostFunction::Blake3.weight();
+    let total_host_weight = write_weight + blake3_weight;
+    let high_limit = 1_000_000;
+    let limits = [
+        write_weight - 1,
+        write_weight,
+        write_weight + blake3_weight / 2,
+        total_host_weight - 1,
+        total_host_weight,
+        total_host_weight + 64,
+        total_host_weight + 512,
+        high_limit,
+    ];
+
+    for gas_limit in limits {
+        let mut wasmi_host = DiffHost::new(&wasmi_executor);
+        let (wasmi_result, wasmi_effects) = wasmi_host.run(&code, &[], gas_limit, false);
+        let mut wasmtime_host = DiffHost::new(&wasmtime_executor);
+        let (wasmtime_result, wasmtime_effects) = wasmtime_host.run(&code, &[], gas_limit, false);
+
+        for (engine, result, effects) in [
+            ("wasmi", &wasmi_result, &wasmi_effects),
+            ("wasmtime", &wasmtime_result, &wasmtime_effects),
+        ] {
+            match result {
+                Ok(outcome) => assert_eq!(
+                    outcome.status, RECEIPT_STATUS_SUCCESS,
+                    "{engine} status at gas_limit={gas_limit}"
+                ),
+                Err(VmError::OutOfGas { .. }) => {
+                    assert!(
+                        effects.storage.is_empty(),
+                        "{engine}: OutOfGas must revert buffered storage at gas_limit={gas_limit}"
+                    );
+                    assert!(
+                        effects.logs.is_empty(),
+                        "{engine}: OutOfGas must revert logs at gas_limit={gas_limit}"
+                    );
+                }
+                Err(other) => {
+                    panic!("unexpected {engine} error class at gas_limit={gas_limit}: {other:?}")
+                }
+            }
+        }
+
+        // Ниже веса первой host-операции ни один движок не может её вызвать.
+        if gas_limit == write_weight - 1 {
+            assert!(
+                matches!(wasmi_result, Err(VmError::OutOfGas { .. })),
+                "wasmi must run out of gas below the first host weight"
+            );
+            assert!(
+                matches!(wasmtime_result, Err(VmError::OutOfGas { .. })),
+                "wasmtime must run out of gas below the first host weight"
+            );
+        }
+        // При большом запасе оба движка обязаны совпасть по статусу и эффектам.
+        if gas_limit == high_limit {
+            assert!(
+                wasmi_result.is_ok() && wasmtime_result.is_ok(),
+                "both engines must succeed at gas_limit={high_limit}"
+            );
+            assert_eq!(wasmi_effects, wasmtime_effects);
+        }
+    }
 }
 
 #[test]

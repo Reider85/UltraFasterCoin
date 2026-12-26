@@ -16,10 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26-intel, windows-latest]
+        os: [ubuntu-26.04, macos-26-intel, windows-latest]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain (rust-toolchain.toml)
         uses: dtolnay/rust-toolchain@stable
@@ -39,6 +39,8 @@ jobs:
         run: cargo test -p ufc-ui --test i18n_parity --test wcag_contrast
 
       - name: Test
+        env:
+          UFC_UI_GOLDEN: ${{ matrix.os == 'ubuntu-26.04' && '1' || '' }}
         run: cargo test --all
 
       - name: Documentation
@@ -46,11 +48,11 @@ jobs:
 
   fuzz:
     name: fuzz targets build (nightly, optional)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     continue-on-error: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install nightly toolchain
         uses: dtolnay/rust-toolchain@nightly
@@ -64,13 +66,13 @@ jobs:
 
   web:
     name: web-SPA build, smoke and axe-core gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -101,7 +103,7 @@ jobs:
         run: npm run screenshots
 
       - name: Upload web screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-screenshots
           path: docs/ui/screenshots/web/*.png

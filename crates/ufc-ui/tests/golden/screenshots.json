@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "canonical_os": "linux",
+  "runner_image": "ubuntu-26.04",
+  "algorithm": "sha256-png",
+  "width": 1024,
+  "height": 640,
+  "frames": {
+    "01-Home-dark.png": "d6cb41616bf8a1e6ad9a58329291a2305af7e9db5db62f41fb0b78f3c990f834",
+    "01-Home-light.png": "5297e75e195da62f5ef67cda8d279b31ba76425433251e6727a39fcaaf495caa",
+    "02-Wallet-dark.png": "499e4ff8db84cc447ba086f3538746b34e2ac3799dbfd667eadb1ece8f533753",
+    "02-Wallet-light.png": "4b3a49ca8d8bfad01dc82fa40818b77806dfe3ab3072cd5c32181c988d1a7a04",
+    "03-NewTransaction-dark.png": "5c237d9fbdb08c3ed0a0b5f9417196c86587c263e9240f0c2aeb2f8c8a4f781c",
+    "03-NewTransaction-light.png": "a8d474fb6327f39c524438846bab124caa09b9416e9eb07d89342e25a92f31c6",
+    "04-NodeDashboard-dark.png": "fd5ec263bd7256fac92891d4f69c85ea871d9efe3a69af950298b6e562223390",
+    "04-NodeDashboard-light.png": "b9a4d90c56149e9d2e919b396b0f690316cb9b35997303c70c3432b270950d5f",
+    "05-AgentActivity-dark.png": "c4cc35e961392d3f0750fc42ca4a9545b12e78ba3d9072093ce4d7f85e2ffce0",
+    "05-AgentActivity-light.png": "402a029d4f5ab197dada342a251be8cc7ea4828bfd5dc4baa073ab2ca0213dad",
+    "06-Settings-dark.png": "c77c4a47cfb1784dc9fc9348e41595006e033f14884b0197dd500c9790f4ef7c",
+    "06-Settings-light.png": "6491d1240f1adb79d8d10713609db4709e717c7f7c6cfeaf62ac53fe54abba10"
+  }
+}

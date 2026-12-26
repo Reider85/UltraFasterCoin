@@ -143,6 +143,28 @@ UFC-005, UFC-182): падение шага `Clippy` только на `check (ub
 давали `OutOfGas`, на Ubuntu wasmtime укладывался в 240 gas. Лимит перенесён
 на 215 (вне зоны расхождения), проверка отката буферизованной записи сохранена.
 
+Сверка CI (устранение корневых причин тех же падений; новых ID не вводится —
+UFC-005, UFC-037, UFC-182):
+1) `crates/ufc-ui/tests/launcher_screenshots.rs` +
+   `crates/ufc-ui/tests/golden/screenshots.json`: пиксельный golden-gate
+   привязан к канонической платформе (`canonical_os: linux`, `runner_image:
+   ubuntu-26.04`) и включается только при `UFC_UI_GOLDEN=1`; манифест хранит
+   SHA-256 каждого PNG и отвергает goldens, перезаписанные на другой ОС
+   (регенерация — `UFC_UI_UPDATE_GOLDEN=1` на каноническом раннере). В
+   `.github/workflows/ci.yml` плавающий `ubuntu-latest` заменён на
+   `ubuntu-26.04`, `UFC_UI_GOLDEN=1` выставляется только для
+   `check (ubuntu-26.04)`.
+2) `crates/ufc-vm-wasm/tests/differential.rs`: удалён магический
+   `gas_limit = 215` в `host_weight_out_of_gas`; добавлен свип
+   `differential_out_of_gas_rollback_is_independent_of_fuel_tables` с лимитами
+   из весов host-функций: ниже веса первой host-операции оба движка обязаны
+   дать `OutOfGas`, при любом `OutOfGas` эффекты откатываются, при высоком
+   лимите статус/эффекты совпадают. Расхождение fuel-таблиц в промежуточной
+   зоне больше не ломает тест.
+3) Гигиена CI: `actions/checkout`, `actions/setup-node`,
+   `actions/upload-artifact` обновлены до v7 (Node 24) — устранены 5
+   deprecation-warning annotation.
+
 ---
 
 ## Stage 1 — Ядро + WASM VM + SMT state (single-validator)

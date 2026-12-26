@@ -204,13 +204,22 @@ UFC_SCREENSHOT_DIR=docs/ui/screenshots cargo test -p ufc-ui --test launcher_scre
 ```
 
 Готовые снимки (12 PNG, 6 экранов × dark/light) лежат в `docs/ui/screenshots/`;
-они сгенерированы на `ubuntu-latest` (каноническая платформа пиксельного
-golden-gate, который включён только на Linux) — запуск с
-`UFC_SCREENSHOT_DIR` на Windows/macOS создаёт локальные превью, которые
-могут отличаться растеризацией текста и не подходят для обновления goldens.
+они сгенерированы на `ubuntu-26.04` — канонической платформе, зафиксированной
+в `tests/golden/screenshots.json` (`canonical_os`, `runner_image`, SHA-256
+каждого PNG). Пиксельный golden-gate включается только при `UFC_UI_GOLDEN=1`
+на этой платформе (в CI — шаг `Test` джоба `check (ubuntu-26.04)`); на всех
+остальных ОС проверяются только детерминизм, непустота и непрозрачность кадра.
+Запуск с `UFC_SCREENSHOT_DIR` на Windows/macOS создаёт локальные превью,
+которые могут отличаться растеризацией текста и не подходят для обновления
+goldens. Регенерация только на каноническом раннере:
+`UFC_UI_UPDATE_GOLDEN=1 cargo test -p ufc-ui --test launcher_screenshots`
+(перезаписывает 12 PNG и манифест); манифест не даёт случайно закоммитить
+скриншоты с другой ОС (причина падения run 51821668617).
 Скриншоты `/tx/inspect` (2 темы × пустая форма/декод) — в
 `docs/ui/screenshots/web/` и проверяются в CI-джобе `web` (`npm run
-screenshots`, `UPDATE_WEB_SCREENSHOTS=1` для регенерации).
+screenshots`, `UPDATE_WEB_SCREENSHOTS=1` для регенерации; на Linux пока
+выполняется структурная проверка, т.к. в `tools/explorer/tests/golden/
+screenshots.json` зафиксированы только hash для `win32`).
 
 ### Ограничения a11y
 
