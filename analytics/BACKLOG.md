@@ -366,6 +366,8 @@ unapply/apply roundtrip на `State` и `RegtestExecutor`. `CHANGELOG.md`:
 
 Сверка BF-01/BF-18 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-025): в `ufc-core/src/state.rs` `apply_ops` при `undo` применяет ops в обратном порядке (блок с ≥2 ops на один ключ ранее откатывался к промежуточному значению); в `tests/state_proptest.rs` `block_from` вычисляет `old` последовательно по мере применения ops, добавлены детерминированный тест `unapply_restores_original_value_after_repeated_ops` и proptest `apply_unapply_restores_pre_state_with_repeated_keys` (2–5 ops на 1–2 ключах, insert/update/delete). Оба новых теста падают на непрефиксной версии; golden-векторы и статус `UFC-025` (`DONE (P1-01)`) не меняются.
 
+Сверка BF-02 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-033): в `ufc-core/src/consensus_rules.rs` добавлен `RulesError::StakeOwnerMismatch { sender, validator }`; в `ufc-node/src/executor.rs` ветка `StakeWithdraw` отклоняет вывод, если `validator != sender` (self-custody в границах Stage 1; делегирование и per-staker реестр — Stage 6, UFC-103/ADR-0018). В `ufc-node/tests/tx_execution.rs` success-путь переведён на вывод со своего ключа и добавлен регрессионный тест `stake_withdraw_rejects_non_owner` (чужой вывод reject'ится без изменения root, locked-слота, балансов и nonce). Golden-векторы и статус `UFC-033` (`DONE (P1-08)`) не меняются.
+
 Явные переносы DoD Этапа 1 (инвариант #29, Honesty):
 - «Fuzzing: 0 crashes за 7 дней на новых targets» — заменено фактически
   выполненными 60-секундными smoke-прогонами всех новых таргетов и

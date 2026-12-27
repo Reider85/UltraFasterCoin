@@ -127,6 +127,14 @@ pub enum RulesError {
         /// Заблокированная сумма.
         locked: u128,
     },
+    /// Вывод стейка запрошен не владельцем валидаторского слота.
+    #[error("stake owner mismatch: sender {sender:?}, validator {validator:?}")]
+    StakeOwnerMismatch {
+        /// Ключ SMT подписанта транзакции.
+        sender: [u8; 32],
+        /// Ключ SMT валидатора из полезной нагрузки.
+        validator: [u8; 32],
+    },
     /// Checked-арифметика при исполнении (без паник, anti-goal §11).
     #[error("arithmetic overflow in {field}")]
     ArithmeticOverflow {

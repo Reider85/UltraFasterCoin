@@ -279,7 +279,7 @@ fn blob_validates_size_and_stores_payload() {
 fn stake_deposit_and_withdraw_maintain_locked_registry() {
     let account = funded_account();
     let mut executor = regtest(&account, 10_000);
-    let validator = [0xcc; 32];
+    let validator = account.key;
 
     let deposit = signed_tx(
         &account,
@@ -354,6 +354,89 @@ fn stake_deposit_and_withdraw_maintain_locked_registry() {
         executor.apply_transaction(&over_locked),
         Err(ExecutorError::Rules(RulesError::StakeExceedsLocked { .. }))
     ));
+}
+
+#[test]
+fn stake_withdraw_rejects_non_owner() {
+    let owner = funded_account();
+    let attacker = funded_account();
+    let genesis = Genesis {
+        format_version: FORMAT_VERSION,
+        chain_id: ChainId::Regtest.as_u16(),
+        allocations: vec![
+            Allocation {
+                address: owner.pubkey.clone(),
+                amount: 10_000,
+            },
+            Allocation {
+                address: attacker.pubkey.clone(),
+                amount: 5_000,
+            },
+        ],
+        pre_mint_cap: 1_000_000_000,
+        tail_emission_bps: 60,
+    };
+    let mut executor = RegtestExecutor::from_genesis(&genesis).expect("from genesis");
+
+    let deposit = signed_tx(
+        &owner,
+        &TxPayload::StakeDeposit {
+            validator: owner.key,
+            amount: 2_000,
+        },
+        0,
+    );
+    executor.apply_transaction(&deposit).expect("owner deposit");
+    let mut locked = [0u8; 32];
+    locked[..16].copy_from_slice(&2_000u128.to_le_bytes());
+    let root_before = executor.root();
+
+    let steal = signed_tx(
+        &attacker,
+        &TxPayload::StakeWithdraw {
+            validator: owner.key,
+            amount: 500,
+        },
+        0,
+    );
+    assert!(matches!(
+        executor.apply_transaction(&steal),
+        Err(ExecutorError::Rules(RulesError::StakeOwnerMismatch {
+            sender,
+            validator,
+        })) if sender == attacker.key && validator == owner.key
+    ));
+    assert_eq!(executor.root(), root_before);
+    assert_eq!(executor.storage(&owner.key, &STAKE_SLOT_KEY), Some(locked));
+    assert_eq!(executor.account(&owner.key).unwrap().balance, 8_000);
+    assert_eq!(executor.account(&owner.key).unwrap().nonce, 1);
+    assert_eq!(executor.account(&attacker.key).unwrap().balance, 5_000);
+    assert_eq!(executor.account(&attacker.key).unwrap().nonce, 0);
+    assert_eq!(executor.receipt(&txid(&encode_transaction(&steal))), None);
+
+    let attacker_deposit = signed_tx(
+        &attacker,
+        &TxPayload::StakeDeposit {
+            validator: attacker.key,
+            amount: 1_000,
+        },
+        0,
+    );
+    executor
+        .apply_transaction(&attacker_deposit)
+        .expect("attacker self deposit");
+    let attacker_withdraw = signed_tx(
+        &attacker,
+        &TxPayload::StakeWithdraw {
+            validator: attacker.key,
+            amount: 400,
+        },
+        1,
+    );
+    executor
+        .apply_transaction(&attacker_withdraw)
+        .expect("attacker self withdraw");
+    assert_eq!(executor.account(&attacker.key).unwrap().balance, 4_400);
 }
 
 #[test]

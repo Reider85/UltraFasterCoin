@@ -588,6 +588,11 @@ impl RegtestExecutor {
                 }
             }
             TxPayload::StakeWithdraw { validator, amount } => {
+                // TODO(ADR-0018 amendment): Stage 1 — только self-custody вывод;
+                // делегирование и per-staker реестр — Stage 6 (UFC-103).
+                if validator != sender {
+                    return Err(RulesError::StakeOwnerMismatch { sender, validator }.into());
+                }
                 let locked = self.stake_of(&validator);
                 if amount > locked {
                     return Err(RulesError::StakeExceedsLocked {
