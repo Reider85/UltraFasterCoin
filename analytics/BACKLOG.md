@@ -165,6 +165,21 @@ UFC-005, UFC-037, UFC-182):
    `actions/upload-artifact` обновлены до v7 (Node 24) — устранены 5
    deprecation-warning annotation.
 
+Сверка CI (run 51827505083, PR #2 `diag/linux-screenshots`, коммит `3b05973`;
+новых ID не вводится — UFC-005, UFC-037, UFC-182): в диагностическом коммите
+пиксельная сверка goldens была временно отключена для генерации Linux-скриншотов,
+что вскрыло шаг `Test` джоба `check (ubuntu-latest)` (exit code 101) на том же
+differential-кейсе `host_weight_out_of_gas` (`gas_limit = 250`, граница
+fuel-таблиц wasmi/wasmtime). Пин target Cranelift (`012c449`, run 51829966250)
+причину не устранил; перенос лимита на 215 (`c8b8516`, run 51831065132) и
+перегенерация goldens на `ubuntu-26.04` (`dd6fad2`, run 51833083262) дали
+зелёные прогоны; корневое закрытие в `2c4187d` (run 51921734272, success) —
+свип от весов host-функций, канонический раннер с манифестом SHA-256 и actions v7.
+Дополнительно в `.github/workflows/release.yml` `actions/checkout`,
+`actions/upload-artifact`, `actions/download-artifact` обновлены до v7, а
+`ubuntu-latest` заменён на `ubuntu-26.04` (устранены warning'и Node 20 в
+release-сборках).
+
 ---
 
 ## Stage 1 — Ядро + WASM VM + SMT state (single-validator)

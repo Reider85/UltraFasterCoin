@@ -14,14 +14,14 @@ env:
 jobs:
   build:
     name: build (linux x86_64)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
       hashes: ${{ steps.subjects.outputs.hashes }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -52,7 +52,7 @@ jobs:
           echo "hashes=$(base64 -w0 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ufc-node-build
           path: |
@@ -62,12 +62,12 @@ jobs:
 
   repro-check:
     name: reproducible build check (two clean builds)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -94,7 +94,7 @@ jobs:
   sign:
     name: keyless cosign signature
     needs: [build, repro-check]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write
@@ -103,7 +103,7 @@ jobs:
         uses: sigstore/cosign-installer@v4.1.4
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: ufc-node-build
           path: dist
@@ -117,7 +117,7 @@ jobs:
             ufc-node-x86_64-unknown-linux-gnu
 
       - name: Upload signature bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ufc-node-signature
           path: dist/ufc-node-x86_64-unknown-linux-gnu.sigstore.json
@@ -139,7 +139,7 @@ jobs:
   verify:
     name: verify signature and provenance
     needs: [build, sign, provenance]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
@@ -150,7 +150,7 @@ jobs:
         uses: slsa-framework/slsa-verifier/actions/installer@v2.7.0
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true
