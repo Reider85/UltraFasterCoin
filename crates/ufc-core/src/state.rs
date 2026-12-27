@@ -557,37 +557,15 @@ fn apply_ops<H: StateHasher>(
     undo: bool,
 ) -> Result<(), StateError> {
     let mut touched = BTreeSet::new();
-    for op in ops {
-        match op {
-            StateOp::Account { address, old, new } => {
-                let chosen = if undo { old } else { new };
-                match chosen {
-                    Some(account) => {
-                        state
-                            .accounts
-                            .set_bytes(*address, serialize::encode_account(account));
-                    }
-                    None => state.accounts.remove(address),
-                }
-                touched.insert(*address);
-            }
-            StateOp::Storage {
-                address,
-                slot,
-                old,
-                new,
-            } => {
-                let storage = state
-                    .storages
-                    .entry(*address)
-                    .or_insert_with(Smt::<H>::empty);
-                let chosen = if undo { old } else { new };
-                match chosen {
-                    Some(value) => storage.set(*slot, *value),
-                    None => storage.remove(slot),
-                }
-                touched.insert(*address);
-            }
+    // BF-01: при откате ops идут в обратном порядке, чтобы последний op по
+    // ключу откатился первым (A→B, B→C => unapply восстанавливает A).
+    if undo {
+        for op in ops.iter().rev() {
+            apply_one_op::<H>(state, op, true, &mut touched);
+        }
+    } else {
+        for op in ops {
+            apply_one_op::<H>(state, op, false, &mut touched);
         }
     }
     for address in touched {
@@ -606,6 +584,45 @@ fn apply_ops<H: StateHasher>(
         .storages
         .retain(|_, storage| storage.root() != EMPTY_HASH);
     Ok(())
+}
+
+fn apply_one_op<H: StateHasher>(
+    state: &mut State<H>,
+    op: &StateOp,
+    undo: bool,
+    touched: &mut BTreeSet<Key>,
+) {
+    match op {
+        StateOp::Account { address, old, new } => {
+            let chosen = if undo { old } else { new };
+            match chosen {
+                Some(account) => {
+                    state
+                        .accounts
+                        .set_bytes(*address, serialize::encode_account(account));
+                }
+                None => state.accounts.remove(address),
+            }
+            touched.insert(*address);
+        }
+        StateOp::Storage {
+            address,
+            slot,
+            old,
+            new,
+        } => {
+            let storage = state
+                .storages
+                .entry(*address)
+                .or_insert_with(Smt::<H>::empty);
+            let chosen = if undo { old } else { new };
+            match chosen {
+                Some(value) => storage.set(*slot, *value),
+                None => storage.remove(slot),
+            }
+            touched.insert(*address);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -50,23 +50,36 @@ fn arb_change() -> impl Strategy<Value = Change> {
     ]
 }
 
+/// Строит блок с последовательно вычисленными `old`-значениями: каждый op
+/// видит состояние после всех предыдущих ops в этом же блоке (BF-01/BF-18).
 fn block_from(pre: &TestState, changes: &[Change]) -> Block {
-    let ops: Vec<StateOp> = changes
-        .iter()
-        .map(|change| match change {
+    let mut cursor = pre.clone();
+    let mut ops: Vec<StateOp> = Vec::with_capacity(changes.len());
+    for change in changes {
+        let op = match change {
             Change::Account(address, new) => StateOp::Account {
                 address: *address,
-                old: pre.account(address),
+                old: cursor.account(address),
                 new: new.clone(),
             },
             Change::Storage(address, slot, new) => StateOp::Storage {
                 address: *address,
                 slot: *slot,
-                old: pre.storage(address, slot),
+                old: cursor.storage(address, slot),
                 new: *new,
             },
-        })
-        .collect();
+        };
+        let probe = cursor
+            .apply_block(&Block {
+                format_version: FORMAT_VERSION,
+                state_root: EMPTY_HASH,
+                ops: vec![op.clone()],
+                receipts: Vec::new(),
+            })
+            .expect("probe apply must succeed");
+        cursor = probe.state;
+        ops.push(op);
+    }
     let probe = pre
         .apply_block(&Block {
             format_version: FORMAT_VERSION,
@@ -83,6 +96,64 @@ fn block_from(pre: &TestState, changes: &[Change]) -> Block {
     }
 }
 
+/// Генератор ops на малом пуле ключей, чтобы гарантировать повторные обращения
+/// к одному и тому же аккаунту/слоту внутри блока (BF-18).
+fn arb_change_from_keys(addresses: [Key; 2], slots: [Key; 2]) -> impl Strategy<Value = Change> {
+    (
+        prop::sample::select(addresses.to_vec()),
+        prop::sample::select(slots.to_vec()),
+        any::<u8>(),
+        arb_account(),
+        arb_value(),
+    )
+        .prop_map(move |(address, slot, tag, account, value)| match tag % 6 {
+            0 | 1 => Change::Account(address, Some(account)),
+            2 => Change::Account(address, None),
+            3 | 4 => Change::Storage(address, slot, Some(value)),
+            _ => Change::Storage(address, slot, None),
+        })
+}
+
+fn arb_repeated_changes() -> impl Strategy<Value = Vec<Change>> {
+    (
+        prop::array::uniform2(arb_key()),
+        prop::array::uniform2(arb_key()),
+    )
+        .prop_flat_map(|(addresses, slots)| {
+            prop::collection::vec(arb_change_from_keys(addresses, slots), 2..=5)
+        })
+}
+
+#[test]
+fn unapply_restores_original_value_after_repeated_ops() {
+    let address = [0xAAu8; 32];
+    let slot = [0xBBu8; 32];
+    let (a, b, c) = ([0x01u8; 32], [0x02u8; 32], [0x03u8; 32]);
+    let account = |balance| AccountWire {
+        nonce: 1,
+        balance,
+        code_hash: EMPTY_HASH,
+        storage_root: EMPTY_HASH,
+    };
+    let changes = vec![
+        Change::Storage(address, slot, Some(a)),
+        Change::Storage(address, slot, Some(b)),
+        Change::Storage(address, slot, Some(c)),
+        Change::Account(address, Some(account(10))),
+        Change::Account(address, Some(account(20))),
+        Change::Account(address, None),
+    ];
+    let pre = TestState::empty();
+    let block = block_from(&pre, &changes);
+    let post = pre.apply_block(&block).expect("apply");
+
+    let restored = post.state.unapply_block(&block).expect("unapply");
+    assert_eq!(restored, pre);
+    assert_eq!(restored.root(), pre.root());
+    assert_eq!(restored.storage(&address, &slot), None);
+    assert_eq!(restored.account(&address), None);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(1000))]
 
@@ -90,6 +161,27 @@ proptest! {
     fn apply_unapply_restores_pre_state(
         seed in prop::collection::vec(arb_change(), 0..=6),
         changes in prop::collection::vec(arb_change(), 0..=8),
+    ) {
+        let empty = TestState::empty();
+        let pre = empty
+            .apply_block(&block_from(&empty, &seed))
+            .expect("seed apply")
+            .state;
+        let block = block_from(&pre, &changes);
+        let result = pre.apply_block(&block).expect("apply");
+
+        prop_assert_eq!(result.state_root, block.state_root);
+        prop_assert_eq!(pre.root_after(&block).expect("root_after"), block.state_root);
+
+        let restored = result.state.unapply_block(&block).expect("unapply");
+        prop_assert_eq!(restored.root(), pre.root());
+        prop_assert_eq!(restored, pre);
+    }
+
+    #[test]
+    fn apply_unapply_restores_pre_state_with_repeated_keys(
+        seed in prop::collection::vec(arb_change(), 0..=4),
+        changes in arb_repeated_changes(),
     ) {
         let empty = TestState::empty();
         let pre = empty
