@@ -11,7 +11,7 @@ use ufc_core::serialize::{
     RECEIPT_STATUS_SUCCESS,
 };
 use ufc_core::state::{
-    Account, Blake3Hasher, Block, Key, State, StateHasher, StateOp, Value, EMPTY_HASH,
+    Account, Blake3Hasher, Block, Key, State, StateError, StateHasher, StateOp, Value, EMPTY_HASH,
 };
 use ufc_core::witness::{
     build_witness, prove_storage, verify_block_stateless, verify_code_preimages, verify_gas_stub,
@@ -237,6 +237,155 @@ fn foreign_or_missing_code_is_typed_reject() {
 }
 
 #[test]
+fn forged_account_old_values_are_typed_rejects() {
+    let scenario = scenario::<Blake3Hasher>();
+    let witness = witness_for(&scenario);
+    let pre_root = scenario.pre.root();
+
+    // Подмена `old` не влияет на apply_block (применяется только `new`), поэтому
+    // до BF-03 блок с валидным state_root проходил stateless-верификацию.
+    let mut wrong_value = scenario.block.clone();
+    if let StateOp::Account { old, .. } = &mut wrong_value.ops[0] {
+        *old = Some(account(9, 9_999, EMPTY_HASH));
+    } else {
+        panic!("scenario op 0 is account");
+    }
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&wrong_value, &witness, pre_root),
+        Err(WitnessError::OldValueMismatch {
+            domain: "account",
+            ..
+        })
+    ));
+
+    // Существующий в pre-state аккаунт объявлен отсутствующим (`old == None`).
+    let mut missing_claim = scenario.block.clone();
+    if let StateOp::Account { old, .. } = &mut missing_claim.ops[0] {
+        *old = None;
+    } else {
+        panic!("scenario op 0 is account");
+    }
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&missing_claim, &witness, pre_root),
+        Err(WitnessError::OldValueMismatch {
+            domain: "account",
+            ..
+        })
+    ));
+
+    // Отсутствующий в pre-state аккаунт (RECIPIENT) объявлен существующим.
+    let mut existing_claim = scenario.block.clone();
+    if let StateOp::Account { old, .. } = &mut existing_claim.ops[1] {
+        *old = Some(account(0, 0, EMPTY_HASH));
+    } else {
+        panic!("scenario op 1 is account");
+    }
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&existing_claim, &witness, pre_root),
+        Err(WitnessError::OldValueMismatch {
+            domain: "account",
+            ..
+        })
+    ));
+}
+
+#[test]
+fn forged_storage_old_values_are_typed_rejects() {
+    let scenario = scenario::<Blake3Hasher>();
+    let witness = witness_for(&scenario);
+    let pre_root = scenario.pre.root();
+
+    // Существующий слот объявлен пустым.
+    let mut missing_claim = scenario.block.clone();
+    if let StateOp::Storage { old, .. } = &mut missing_claim.ops[2] {
+        *old = None;
+    } else {
+        panic!("scenario op 2 is storage");
+    }
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&missing_claim, &witness, pre_root),
+        Err(WitnessError::OldValueMismatch {
+            domain: "storage",
+            ..
+        })
+    ));
+
+    // Существующий слот объявлен с неверным значением.
+    let mut wrong_value = scenario.block.clone();
+    if let StateOp::Storage { old, .. } = &mut wrong_value.ops[2] {
+        *old = Some(NEW_VALUE);
+    } else {
+        panic!("scenario op 2 is storage");
+    }
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&wrong_value, &witness, pre_root),
+        Err(WitnessError::OldValueMismatch {
+            domain: "storage",
+            ..
+        })
+    ));
+
+    // Пустой слот объявлен существующим.
+    let fresh_slot = [0x99u8; 32];
+    let mut existing_claim = scenario.block.clone();
+    existing_claim.ops.push(StateOp::Storage {
+        address: CONTRACT,
+        slot: fresh_slot,
+        old: Some(OLD_VALUE),
+        new: Some(NEW_VALUE),
+    });
+    let fresh_witness = build_witness::<Blake3Hasher>(
+        &scenario.pre,
+        &existing_claim,
+        &[CodePreimageWire {
+            code_hash: scenario.code_hash,
+            code: scenario.code.clone(),
+        }],
+    )
+    .expect("fresh witness");
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&existing_claim, &fresh_witness, pre_root),
+        Err(WitnessError::OldValueMismatch {
+            domain: "storage",
+            ..
+        })
+    ));
+}
+
+#[test]
+fn full_state_apply_rejects_forged_old_values() {
+    let scenario = scenario::<Blake3Hasher>();
+
+    let mut account_op = scenario.block.clone();
+    if let StateOp::Account { old, .. } = &mut account_op.ops[0] {
+        *old = None;
+    } else {
+        panic!("scenario op 0 is account");
+    }
+    assert!(matches!(
+        scenario.pre.apply_block(&account_op),
+        Err(StateError::OldValueMismatch {
+            domain: "account",
+            ..
+        })
+    ));
+
+    let mut storage_op = scenario.block.clone();
+    if let StateOp::Storage { old, .. } = &mut storage_op.ops[2] {
+        *old = None;
+    } else {
+        panic!("scenario op 2 is storage");
+    }
+    assert!(matches!(
+        scenario.pre.apply_block(&storage_op),
+        Err(StateError::OldValueMismatch {
+            domain: "storage",
+            ..
+        })
+    ));
+}
+
+#[test]
 fn wrong_pre_root_is_typed_reject() {
     let scenario = scenario::<Blake3Hasher>();
     let witness = witness_for(&scenario);
@@ -321,15 +470,7 @@ fn multi_proof_shares_common_prefixes() {
             receipts: Vec::new(),
         })
         .expect("probe");
-    let state = empty
-        .apply_block(&Block {
-            format_version: FORMAT_VERSION,
-            state_root: probe.state_root,
-            ops,
-            receipts: Vec::new(),
-        })
-        .expect("apply")
-        .state;
+    let state = probe.state;
 
     let separate: usize = slots
         .iter()

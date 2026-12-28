@@ -574,10 +574,13 @@ impl RegtestExecutor {
                     old_sender.clone(),
                     updated_account(old_sender.clone(), remaining, next_nonce),
                 ));
+                // BF-03: `old`/`new` обязаны отражать реальное наличие слота
+                // (отсутствующий слот — `None`, а не нулевое слово), иначе
+                // `unapply_block` не восстановит исходный root.
                 ops.push(StateOp::Storage {
                     address: validator,
                     slot: STAKE_SLOT_KEY,
-                    old: Some(u128_to_slot(locked)),
+                    old: (locked != 0).then(|| u128_to_slot(locked)),
                     new: Some(u128_to_slot(next_locked)),
                 });
                 self.ensure_stake_account(&mut ops, &validator)?;
@@ -617,8 +620,8 @@ impl RegtestExecutor {
                 ops.push(StateOp::Storage {
                     address: validator,
                     slot: STAKE_SLOT_KEY,
-                    old: Some(u128_to_slot(locked)),
-                    new: Some(u128_to_slot(next_locked)),
+                    old: (locked != 0).then(|| u128_to_slot(locked)),
+                    new: (next_locked != 0).then(|| u128_to_slot(next_locked)),
                 });
                 Receipt {
                     status: RECEIPT_STATUS_SUCCESS,

@@ -440,6 +440,50 @@ fn stake_withdraw_rejects_non_owner() {
 }
 
 #[test]
+fn stake_ops_unapply_restore_pre_state_root() {
+    let account = funded_account();
+    let mut executor = regtest(&account, 10_000);
+    let genesis_root = executor.root();
+
+    let deposit = signed_tx(
+        &account,
+        &TxPayload::StakeDeposit {
+            validator: account.key,
+            amount: 2_000,
+        },
+        0,
+    );
+    executor.apply_transaction(&deposit).expect("deposit");
+    let full_withdraw = signed_tx(
+        &account,
+        &TxPayload::StakeWithdraw {
+            validator: account.key,
+            amount: 2_000,
+        },
+        1,
+    );
+    executor
+        .apply_transaction(&full_withdraw)
+        .expect("full withdraw");
+    assert_eq!(executor.storage(&account.key, &STAKE_SLOT_KEY), None);
+
+    executor.unapply_last().expect("unapply withdraw");
+    assert_eq!(
+        executor.storage(&account.key, &STAKE_SLOT_KEY),
+        Some({
+            let mut locked = [0u8; 32];
+            locked[..16].copy_from_slice(&2_000u128.to_le_bytes());
+            locked
+        })
+    );
+    executor.unapply_last().expect("unapply deposit");
+    assert_eq!(executor.root(), genesis_root);
+    assert_eq!(executor.storage(&account.key, &STAKE_SLOT_KEY), None);
+    assert_eq!(executor.account(&account.key).unwrap().balance, 10_000);
+    assert_eq!(executor.account(&account.key).unwrap().nonce, 0);
+}
+
+#[test]
 fn receipt_is_immutable_and_roundtrips_canonically() {
     let account = funded_account();
     let mut executor = regtest(&account, 1_000);

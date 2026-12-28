@@ -81,6 +81,16 @@ pub enum WitnessError {
         /// Хэш отсутствующего кода.
         hash: Hash,
     },
+    /// `StateOp.old` не совпадает с верифицированным pre-state из proof (BF-03).
+    #[error("state op old value mismatch: {domain} at {address:?} (slot {slot:?})")]
+    OldValueMismatch {
+        /// Домен дерева: `account` или `storage`.
+        domain: &'static str,
+        /// Адрес аккаунта или контракта.
+        address: Key,
+        /// Слот storage (`None` для операций над аккаунтом).
+        slot: Option<Key>,
+    },
     /// Пост-стейт корень не совпадает с корнем блока.
     #[error("state root mismatch: expected {expected:?}, got {actual:?}")]
     RootMismatch {
@@ -526,6 +536,48 @@ pub fn verify_code_preimages<H: StateHasher>(
     Ok(by_hash)
 }
 
+/// Аутентифицирует `StateOp.old` верифицированным pre-state из proof (BF-03).
+///
+/// Каждый `old` обязан совпадать со значением в пре-стейте: `None` ↔ ключ
+/// отсутствует, `Some` ↔ ключ присутствует с точно таким же значением.
+/// Иначе блок с ложными `old` прошёл бы stateless-проверку (которая применяет
+/// только `new`), но сломал бы `unapply_block`/reorg на полных узлах.
+fn verify_ops_old_values(ops: &[StateOp], verified: &VerifiedProof) -> Result<(), WitnessError> {
+    for op in ops {
+        match op {
+            StateOp::Account { address, old, .. } => {
+                if old.as_ref() != verified.accounts.get(address) {
+                    return Err(WitnessError::OldValueMismatch {
+                        domain: "account",
+                        address: *address,
+                        slot: None,
+                    });
+                }
+            }
+            StateOp::Storage {
+                address, slot, old, ..
+            } => {
+                let actual = verified
+                    .slots
+                    .get(&StorageKey {
+                        address: *address,
+                        slot: *slot,
+                    })
+                    .copied()
+                    .flatten();
+                if *old != actual {
+                    return Err(WitnessError::OldValueMismatch {
+                        domain: "storage",
+                        address: *address,
+                        slot: Some(*slot),
+                    });
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Stateless-применение блока: только witness + code preimages.
 ///
 /// Эффекты `call` проверяются как объявленные `StateOp` и code preimage;
@@ -550,6 +602,7 @@ pub fn verify_block_stateless<H: StateHasher>(
     }
     let (addresses, slots) = block_keys(block);
     let verified = verify_proof::<H>(pre_state_root, &witness.storage, &addresses, &slots)?;
+    verify_ops_old_values(&block.ops, &verified)?;
     let accounts = Smt::<H>::from_proof_nodes(pre_state_root, &verified.account_nodes);
     let storages = verified
         .storages

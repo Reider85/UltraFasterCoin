@@ -105,6 +105,16 @@ pub enum StateError {
     /// Некорректная кодировка аккаунта.
     #[error("invalid account encoding: {0}")]
     InvalidAccount(#[from] SerializeError),
+    /// `StateOp.old` не совпадает с текущим состоянием перед применением op (BF-03).
+    #[error("state op old value mismatch: {domain} at {address:?} (slot {slot:?})")]
+    OldValueMismatch {
+        /// Домен дерева: `account` или `storage`.
+        domain: &'static str,
+        /// Адрес аккаунта или контракта.
+        address: Key,
+        /// Слот storage (`None` для операций над аккаунтом).
+        slot: Option<Key>,
+    },
     /// Неподдерживаемая версия формата блока.
     #[error("invalid block format version: {0}")]
     InvalidBlockVersion(u16),
@@ -556,28 +566,19 @@ fn apply_ops<H: StateHasher>(
     ops: &[StateOp],
     undo: bool,
 ) -> Result<(), StateError> {
-    let mut touched = BTreeSet::new();
     // BF-01: при откате ops идут в обратном порядке, чтобы последний op по
     // ключу откатился первым (A→B, B→C => unapply восстанавливает A).
     if undo {
         for op in ops.iter().rev() {
-            apply_one_op::<H>(state, op, true, &mut touched);
+            apply_one_op::<H>(state, op, true);
         }
     } else {
+        // BF-03: при прямом ходе каждый `old` обязан совпадать с состоянием
+        // непосредственно перед этим op (для первого op — с пре-стейтом блока),
+        // иначе `unapply_block` не сможет восстановить исходное состояние.
         for op in ops {
-            apply_one_op::<H>(state, op, false, &mut touched);
-        }
-    }
-    for address in touched {
-        if let Some(mut account) = state.account(&address) {
-            account.storage_root = state
-                .storages
-                .get(&address)
-                .map(Smt::root)
-                .unwrap_or(EMPTY_HASH);
-            state
-                .accounts
-                .set_bytes(address, serialize::encode_account(&account));
+            verify_op_old::<H>(state, op)?;
+            apply_one_op::<H>(state, op, false);
         }
     }
     state
@@ -586,12 +587,36 @@ fn apply_ops<H: StateHasher>(
     Ok(())
 }
 
-fn apply_one_op<H: StateHasher>(
-    state: &mut State<H>,
-    op: &StateOp,
-    undo: bool,
-    touched: &mut BTreeSet<Key>,
-) {
+fn verify_op_old<H: StateHasher>(state: &State<H>, op: &StateOp) -> Result<(), StateError> {
+    match op {
+        StateOp::Account { address, old, .. } => {
+            if old.as_ref() != state.account(address).as_ref() {
+                return Err(StateError::OldValueMismatch {
+                    domain: "account",
+                    address: *address,
+                    slot: None,
+                });
+            }
+        }
+        StateOp::Storage {
+            address, slot, old, ..
+        } => {
+            if *old != state.storage(address, slot) {
+                return Err(StateError::OldValueMismatch {
+                    domain: "storage",
+                    address: *address,
+                    slot: Some(*slot),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn apply_one_op<H: StateHasher>(state: &mut State<H>, op: &StateOp, undo: bool) {
+    let address = match op {
+        StateOp::Account { address, .. } | StateOp::Storage { address, .. } => *address,
+    };
     match op {
         StateOp::Account { address, old, new } => {
             let chosen = if undo { old } else { new };
@@ -603,7 +628,6 @@ fn apply_one_op<H: StateHasher>(
                 }
                 None => state.accounts.remove(address),
             }
-            touched.insert(*address);
         }
         StateOp::Storage {
             address,
@@ -620,8 +644,20 @@ fn apply_one_op<H: StateHasher>(
                 Some(value) => storage.set(*slot, *value),
                 None => storage.remove(slot),
             }
-            touched.insert(*address);
         }
+    }
+    // `storage_root` аккаунта обновляется сразу после каждого op, чтобы
+    // последующие `old` в том же блоке видели согласованное состояние
+    // (BF-01/BF-18: последовательное отслеживание `old`).
+    if let Some(mut account) = state.account(&address) {
+        account.storage_root = state
+            .storages
+            .get(&address)
+            .map(Smt::root)
+            .unwrap_or(EMPTY_HASH);
+        state
+            .accounts
+            .set_bytes(address, serialize::encode_account(&account));
     }
 }
 
