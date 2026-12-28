@@ -501,3 +501,73 @@ fn receipt_is_immutable_and_roundtrips_canonically() {
     assert_eq!(&decoded, &receipt);
     assert_eq!(receipt_hash(&decoded), receipt_hash(&receipt));
 }
+
+#[test]
+fn unapply_last_reverts_blob_and_code_registries() {
+    let account = funded_account();
+    let mut executor = regtest(&account, 10_000);
+    let genesis_root = executor.root();
+
+    let code = wat::parse_str(EMIT_LOG_WAT).expect("parse wat");
+    let code_hash = Blake3Hasher::hash(&code);
+    let create = signed_tx(&account, &TxPayload::Create { code: code.clone() }, 0);
+    let create_receipt = executor.apply_transaction(&create).expect("create");
+    assert_eq!(executor.code(&code_hash), Some(code.as_slice()));
+
+    let data = b"rollup-batch-data".to_vec();
+    let blob = signed_tx(&account, &TxPayload::Blob { data: data.clone() }, 1);
+    let blob_receipt = executor.apply_transaction(&blob).expect("blob");
+    assert_eq!(executor.blobs(), std::slice::from_ref(&data));
+
+    executor.unapply_last().expect("unapply blob");
+    assert!(executor.blobs().is_empty());
+    assert_eq!(executor.code(&code_hash), Some(code.as_slice()));
+    assert_eq!(executor.receipt(&txid(&encode_transaction(&blob))), None);
+    assert_eq!(executor.account(&account.key).unwrap().nonce, 1);
+
+    executor.unapply_last().expect("unapply create");
+    assert_eq!(executor.root(), genesis_root);
+    assert_eq!(executor.code(&code_hash), None);
+    assert_eq!(executor.receipt(&txid(&encode_transaction(&create))), None);
+    assert_eq!(executor.account(&account.key).unwrap().nonce, 0);
+
+    assert_eq!(
+        executor.apply_transaction(&create).expect("reapply create"),
+        create_receipt
+    );
+    assert_eq!(executor.code(&code_hash), Some(code.as_slice()));
+    assert_eq!(
+        executor.apply_transaction(&blob).expect("reapply blob"),
+        blob_receipt
+    );
+    assert_eq!(executor.blobs(), std::slice::from_ref(&data));
+    assert_eq!(
+        executor.receipt(&txid(&encode_transaction(&blob))),
+        Some(&blob_receipt)
+    );
+}
+
+#[test]
+fn unapply_last_restores_previous_code_preimage_on_duplicate_deploy() {
+    let account = funded_account();
+    let mut executor = regtest(&account, 10_000);
+    let genesis_root = executor.root();
+
+    let code = wat::parse_str(EMIT_LOG_WAT).expect("parse wat");
+    let code_hash = Blake3Hasher::hash(&code);
+    let first = signed_tx(&account, &TxPayload::Create { code: code.clone() }, 0);
+    let second = signed_tx(&account, &TxPayload::Create { code: code.clone() }, 1);
+    executor.apply_transaction(&first).expect("first create");
+    executor.apply_transaction(&second).expect("second create");
+    assert_eq!(executor.code(&code_hash), Some(code.as_slice()));
+    assert_eq!(executor.blocks().len(), 2);
+
+    executor.unapply_last().expect("unapply second create");
+    assert_eq!(executor.code(&code_hash), Some(code.as_slice()));
+    assert_eq!(executor.account(&account.key).unwrap().nonce, 1);
+    assert_eq!(executor.receipt(&txid(&encode_transaction(&second))), None);
+
+    executor.unapply_last().expect("unapply first create");
+    assert_eq!(executor.root(), genesis_root);
+    assert_eq!(executor.code(&code_hash), None);
+}

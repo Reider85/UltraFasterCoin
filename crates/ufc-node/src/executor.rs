@@ -65,6 +65,24 @@ struct PendingWrite {
     new: [u8; 32],
 }
 
+/// Побочные записи блока вне SMT (BF-05): индекс blob и previous-значение
+/// реестра кода, чтобы `unapply_last` восстанавливал их точно так же, как state.
+struct BlockSide {
+    blob_index: Option<usize>,
+    code_hash: Option<Hash>,
+    code_previous: Option<Vec<u8>>,
+}
+
+impl BlockSide {
+    fn empty() -> Self {
+        Self {
+            blob_index: None,
+            code_hash: None,
+            code_previous: None,
+        }
+    }
+}
+
 struct StateHost<'a> {
     state: &'a State<Blake3Hasher>,
     codes: &'a BTreeMap<Hash, Vec<u8>>,
@@ -256,6 +274,8 @@ pub struct RegtestExecutor {
     blobs: Vec<Vec<u8>>,
     codes: BTreeMap<Hash, Vec<u8>>,
     blocks: Vec<(Hash, Block)>,
+    /// Параллелен `blocks`: по одной записи на каждый применённый блок.
+    side_index: Vec<BlockSide>,
     round: u64,
 }
 
@@ -270,6 +290,7 @@ impl RegtestExecutor {
             blobs: Vec::new(),
             codes: BTreeMap::new(),
             blocks: Vec::new(),
+            side_index: Vec::new(),
             round: ROUND_PLACEHOLDER,
         })
     }
@@ -386,17 +407,36 @@ impl RegtestExecutor {
         block.state_root = applied.state_root;
         self.state = applied.state;
         self.blocks.push((EMPTY_HASH, block));
+        self.side_index.push(BlockSide::empty());
         Ok(self.state.root())
     }
 
-    /// Обратный ход последнего блока.
+    /// Обратный ход последнего блока (state, receipts, blobs и codes — BF-05).
     pub fn unapply_last(&mut self) -> Result<(), ExecutorError> {
         let (txid, block) = self.blocks.pop().ok_or(ExecutorError::NotImplemented {
             feature: "unapply on empty regtest",
             issue: "UFC-033",
         })?;
         self.state = self.state.unapply_block(&block)?;
+        let side = self.side_index.pop().ok_or(ExecutorError::NotImplemented {
+            feature: "missing side index on unapply",
+            issue: "UFC-033",
+        })?;
         self.receipts.remove(&txid);
+        if let Some(index) = side.blob_index {
+            debug_assert_eq!(self.blobs.len(), index + 1);
+            self.blobs.truncate(index);
+        }
+        if let Some(hash) = side.code_hash {
+            match side.code_previous {
+                Some(previous) => {
+                    self.codes.insert(hash, previous);
+                }
+                None => {
+                    self.codes.remove(&hash);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -423,6 +463,7 @@ impl RegtestExecutor {
             })?;
         let mut ops: Vec<StateOp> = Vec::new();
         let mut new_code: Option<(Hash, Vec<u8>)> = None;
+        let mut new_blob: Option<Vec<u8>> = None;
 
         let receipt = match payload {
             TxPayload::Transfer { to, amount } => {
@@ -545,8 +586,9 @@ impl RegtestExecutor {
             }
             TxPayload::Blob { data } => {
                 // TODO(ADR-0004/0019): DA-механизм и data-fee market — Stage 8;
-                // здесь только валидация размера и сохранение в регтест-батче.
-                self.blobs.push(data);
+                // здесь только валидация размера и сохранение в регтест-батче
+                // (фиксация в реестре — после успешного apply_block, BF-05).
+                new_blob = Some(data);
                 Receipt {
                     status: RECEIPT_STATUS_SUCCESS,
                     gas_used: 0,
@@ -657,10 +699,17 @@ impl RegtestExecutor {
         let applied = self.state.apply_block(&block)?;
         block.state_root = applied.state_root;
         self.state = applied.state;
+        let mut side = BlockSide::empty();
         if let Some((hash, code)) = new_code {
-            self.codes.insert(hash, code);
+            side.code_hash = Some(hash);
+            side.code_previous = self.codes.insert(hash, code);
+        }
+        if let Some(data) = new_blob {
+            self.blobs.push(data);
+            side.blob_index = Some(self.blobs.len() - 1);
         }
         self.blocks.push((tx_hash, block));
+        self.side_index.push(side);
         self.receipts.insert(tx_hash, receipt.clone());
         Ok(receipt)
     }
