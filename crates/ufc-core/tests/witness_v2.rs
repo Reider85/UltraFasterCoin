@@ -236,6 +236,135 @@ fn foreign_or_missing_code_is_typed_reject() {
     ));
 }
 
+fn block_with_ops<H: StateHasher>(pre: &State<H>, ops: Vec<StateOp>) -> Block {
+    let state_root = pre
+        .apply_block(&Block {
+            format_version: FORMAT_VERSION,
+            state_root: EMPTY_HASH,
+            ops: ops.clone(),
+            receipts: Vec::new(),
+        })
+        .expect("block probe")
+        .state_root;
+    Block {
+        format_version: FORMAT_VERSION,
+        state_root,
+        ops,
+        receipts: Vec::new(),
+    }
+}
+
+fn preimage<H: StateHasher>(code: &[u8]) -> CodePreimageWire {
+    CodePreimageWire {
+        code_hash: H::hash(code),
+        code: code.to_vec(),
+    }
+}
+
+#[test]
+fn create_contract_requires_code_preimage() {
+    // BF-04: контракт, созданный самим блоком, не входит в verified.accounts
+    // (пре-стейт), но его код обязан быть в witness для stateless-проверки.
+    let code = b"\0asm\x01\0\0\0".to_vec();
+    let code_hash = Blake3Hasher::hash(&code);
+    let pre = State::<Blake3Hasher>::empty();
+    let block = block_with_ops(
+        &pre,
+        vec![StateOp::Account {
+            address: CONTRACT,
+            old: None,
+            new: Some(account(0, 0, code_hash)),
+        }],
+    );
+
+    let witness = build_witness::<Blake3Hasher>(&pre, &block, &[]).expect("witness");
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&block, &witness, pre.root()),
+        Err(WitnessError::MissingCodePreimage { hash }) if hash == code_hash
+    ));
+
+    // Преимаж другого (сам по себе валидного) кода не покрывает новый code_hash.
+    let foreign = preimage::<Blake3Hasher>(b"other code");
+    let witness = build_witness::<Blake3Hasher>(&pre, &block, &[foreign]).expect("witness");
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&block, &witness, pre.root()),
+        Err(WitnessError::MissingCodePreimage { hash }) if hash == code_hash
+    ));
+
+    let witness = build_witness::<Blake3Hasher>(&pre, &block, &[preimage::<Blake3Hasher>(&code)])
+        .expect("witness");
+    let result =
+        verify_block_stateless::<Blake3Hasher>(&block, &witness, pre.root()).expect("verify");
+    assert_eq!(result.state_root, block.state_root);
+}
+
+#[test]
+fn code_update_requires_new_code_preimage() {
+    let old_code = b"\0asm\x01\0\0\0".to_vec();
+    let new_code = b"\0asm\x01\0\0\0\x00".to_vec();
+    let old_hash = Blake3Hasher::hash(&old_code);
+    let new_hash = Blake3Hasher::hash(&new_code);
+    let empty = State::<Blake3Hasher>::empty();
+    let pre = empty
+        .apply_block(&block_with_ops(
+            &empty,
+            vec![StateOp::Account {
+                address: CONTRACT,
+                old: None,
+                new: Some(account(0, 0, old_hash)),
+            }],
+        ))
+        .expect("seed")
+        .state;
+    let block = block_with_ops(
+        &pre,
+        vec![StateOp::Account {
+            address: CONTRACT,
+            old: Some(account(0, 0, old_hash)),
+            new: Some(account(0, 0, new_hash)),
+        }],
+    );
+
+    // Преимаж старого кода покрывает пре-стейт, но не новый code_hash из `new`.
+    let witness =
+        build_witness::<Blake3Hasher>(&pre, &block, &[preimage::<Blake3Hasher>(&old_code)])
+            .expect("witness");
+    assert!(matches!(
+        verify_block_stateless::<Blake3Hasher>(&block, &witness, pre.root()),
+        Err(WitnessError::MissingCodePreimage { hash }) if hash == new_hash
+    ));
+
+    let witness = build_witness::<Blake3Hasher>(
+        &pre,
+        &block,
+        &[
+            preimage::<Blake3Hasher>(&old_code),
+            preimage::<Blake3Hasher>(&new_code),
+        ],
+    )
+    .expect("witness");
+    let result =
+        verify_block_stateless::<Blake3Hasher>(&block, &witness, pre.root()).expect("verify");
+    assert_eq!(result.state_root, block.state_root);
+}
+
+#[test]
+fn eoa_creation_needs_no_code_preimage() {
+    let pre = State::<Blake3Hasher>::empty();
+    let block = block_with_ops(
+        &pre,
+        vec![StateOp::Account {
+            address: RECIPIENT,
+            old: None,
+            new: Some(account(0, 100, EMPTY_HASH)),
+        }],
+    );
+    let witness = build_witness::<Blake3Hasher>(&pre, &block, &[]).expect("witness");
+    let result =
+        verify_block_stateless::<Blake3Hasher>(&block, &witness, pre.root()).expect("verify");
+    assert_eq!(result.state_root, block.state_root);
+}
+
 #[test]
 fn forged_account_old_values_are_typed_rejects() {
     let scenario = scenario::<Blake3Hasher>();

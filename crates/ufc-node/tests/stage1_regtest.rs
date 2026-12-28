@@ -215,6 +215,16 @@ fn stage1_regtest_full_cycle_and_stateless_verify() {
     assert_eq!(blocks[2].0, lookup);
 
     for (index, (_, block)) in blocks.iter().enumerate() {
+        if index == 1 {
+            // BF-04: контракт, созданный блоком, требует преимаж кода в том же witness.
+            let create_witness =
+                build_witness::<Blake3Hasher>(&pre_state, block, &[]).expect("empty preimages");
+            assert!(matches!(
+                verify_block_stateless::<Blake3Hasher>(block, &create_witness, pre_state.root()),
+                Err(WitnessError::MissingCodePreimage { hash }) if hash == code_hash
+            ));
+            codes.insert(code_hash, code.clone());
+        }
         if index == 2 {
             pre_call_state = pre_state.clone();
         }
@@ -230,9 +240,6 @@ fn stage1_regtest_full_cycle_and_stateless_verify() {
         let applied = pre_state.apply_block(block).expect("apply block");
         assert_eq!(applied.state_root, block.state_root);
         pre_state = applied.state;
-        if index == 1 {
-            codes.insert(code_hash, code.clone());
-        }
     }
     assert_eq!(pre_state.root(), executor.root());
 

@@ -75,7 +75,8 @@ pub enum WitnessError {
         /// Фактический хэш предоставленного кода.
         actual: Hash,
     },
-    /// Для контракта нет кода в witness'е.
+    /// Для контракта (в пре-стейте или созданного/изменённого блоком, BF-04)
+    /// нет кода в witness'е.
     #[error("missing code preimage for {hash:?}")]
     MissingCodePreimage {
         /// Хэш отсутствующего кода.
@@ -578,6 +579,32 @@ fn verify_ops_old_values(ops: &[StateOp], verified: &VerifiedProof) -> Result<()
     Ok(())
 }
 
+/// Собирает все `code_hash`, для которых блоку/пре-стейту нужен преимаж кода (BF-04).
+///
+/// Помимо аккаунтов пре-стейта (из верифицированного proof) проверяются
+/// `new`-значения всех `StateOp::Account`: контракт, созданный или обновлённый
+/// самим блоком, обязан подтвердить код в witness'е, иначе light-client не
+/// сможет проверить `H::hash(code) == code_hash` (P1-02, ADR-0008).
+fn required_code_hashes(block: &state::Block, verified: &VerifiedProof) -> BTreeSet<Hash> {
+    let mut hashes = BTreeSet::new();
+    for account in verified.accounts.values() {
+        if account.code_hash != EMPTY_HASH {
+            hashes.insert(account.code_hash);
+        }
+    }
+    for op in &block.ops {
+        if let StateOp::Account {
+            new: Some(account), ..
+        } = op
+        {
+            if account.code_hash != EMPTY_HASH {
+                hashes.insert(account.code_hash);
+            }
+        }
+    }
+    hashes
+}
+
 /// Stateless-применение блока: только witness + code preimages.
 ///
 /// Эффекты `call` проверяются как объявленные `StateOp` и code preimage;
@@ -603,6 +630,14 @@ pub fn verify_block_stateless<H: StateHasher>(
     let (addresses, slots) = block_keys(block);
     let verified = verify_proof::<H>(pre_state_root, &witness.storage, &addresses, &slots)?;
     verify_ops_old_values(&block.ops, &verified)?;
+    // Аутентификация кода до восстановления дерева и применения блока
+    // (включая контракты, созданные/обновлённые этим блоком — BF-04).
+    let preimages = verify_code_preimages::<H>(witness)?;
+    for hash in required_code_hashes(block, &verified) {
+        if !preimages.contains_key(&hash) {
+            return Err(WitnessError::MissingCodePreimage { hash });
+        }
+    }
     let accounts = Smt::<H>::from_proof_nodes(pre_state_root, &verified.account_nodes);
     let storages = verified
         .storages
@@ -623,14 +658,6 @@ pub fn verify_block_stateless<H: StateHasher>(
             expected: block.state_root,
             actual: applied.state_root,
         });
-    }
-    let preimages = verify_code_preimages::<H>(witness)?;
-    for account in verified.accounts.values() {
-        if account.code_hash != EMPTY_HASH && !preimages.contains_key(&account.code_hash) {
-            return Err(WitnessError::MissingCodePreimage {
-                hash: account.code_hash,
-            });
-        }
     }
     for receipt in &block.receipts {
         if receipt.status != serialize::RECEIPT_STATUS_SUCCESS
