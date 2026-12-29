@@ -13,21 +13,29 @@
 
 ## Что делает `.github/workflows/release.yml`
 
-Workflow запускается при push тега `v*` (ручной вариант — создание и push тега).
+Workflow запускается на каждый push в любую ветку и при push тега `v*`.
+При push в ветку job `tag` создаёт уникальный тег
+`v0.2.0-push.<run_number>.<run_attempt>-g<short_sha>` (база — последняя
+релизная версия в `CHANGELOG.md`) и публикует prerelease-релиз с тем же
+именем; при ручном теге `v*` или повторном запуске существующий тег и релиз
+переиспользуются. Тег пушится от имени `GITHUB_TOKEN`, поэтому не порождает
+новый запуск workflow.
+
 Jobs:
 
 | Job | Действие | Результат |
 |-----|----------|-----------|
-| `build` | `cargo build --locked --release` на `ubuntu-latest`, тулчейн из `rust-toolchain.toml`, фиксированный `SOURCE_DATE_EPOCH` | `ufc-node-x86_64-unknown-linux-gnu`, `SHA256SUMS.txt` |
+| `tag` | создание (или переиспользование) тега и релиза для текущего push | тег `v...` и prerelease с тем же именем |
+| `build` | `cargo build --locked --release` на `ubuntu-26.04`, тулчейн из `rust-toolchain.toml`, фиксированный `SOURCE_DATE_EPOCH` | `ufc-node-x86_64-unknown-linux-gnu`, `SHA256SUMS.txt` |
 | `repro-check` | две чистые сборки (`cargo clean` между ними), сравнение SHA256 | fail при расхождении хэшей |
 | `sign` | `cosign sign-blob --yes --bundle` через GitHub OIDC, без секретов в репозитории | `ufc-node-x86_64-unknown-linux-gnu.sigstore.json` |
-| `provenance` | `slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0` | `ufc-node.intoto.jsonl` |
+| `provenance` | `slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0`, загрузка в релиз через `upload-tag-name` | `ufc-node.intoto.jsonl` |
 | `verify` | `sha256sum -c`, `cosign verify-blob`, `slsa-verifier verify-artifact`, затем публикация ассетов релиза | зелёный job = dry-run успешен |
 
-Права минимальны: `build`/`repro-check` — `contents: read`, `sign` —
-`id-token: write`, `provenance` — `actions: read`, `contents: write`,
-`id-token: write`, `verify` — `contents: write`. Секреты в репозитории не
-используются (инвариант #15): подпись keyless через GitHub OIDC.
+Права минимальны: `tag` — `contents: write`, `build`/`repro-check` —
+`contents: read`, `sign` — `id-token: write`, `provenance` — `actions: read`,
+`contents: write`, `id-token: write`, `verify` — `contents: write`. Секреты в
+репозитории не используются (инвариант #15): подпись keyless через GitHub OIDC.
 
 `SOURCE_DATE_EPOCH` зафиксирован как `1700000000`.
 **TODO(ADR-0025):** зафиксировать каноническую среду сборки (значение эпохи,
@@ -88,14 +96,24 @@ sha256sum -c SHA256SUMS.txt
 cosign verify-blob \
   --bundle ufc-node-x86_64-unknown-linux-gnu.sigstore.json \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/Reider85/UltraFasterCoin/\.github/workflows/release\.yml@refs/tags/v.+$' \
+  --certificate-identity-regexp '^https://github\.com/Reider85/UltraFasterCoin/\.github/workflows/release\.yml@refs/(heads/.+|tags/v.+)$' \
   ufc-node-x86_64-unknown-linux-gnu
+```
+
+Для сборки по push в ветку provenance содержит `github_ref_type=branch`,
+поэтому `slsa-verifier` вызывается с `--source-branch`:
+
+```bash
 slsa-verifier verify-artifact \
   ufc-node-x86_64-unknown-linux-gnu \
   --provenance-path ufc-node.intoto.jsonl \
   --source-uri github.com/Reider85/UltraFasterCoin \
-  --source-tag v0.1.0-p0-08-dryrun
+  --source-branch main
 ```
+
+Для релиза, запущенного вручную по тегу `v*`, используется `--source-tag <тег>`
+(например, `--source-tag v0.1.0-p0-08-dryrun`). Флаг выбора формируется в job
+`verify` по значению `GITHUB_REF`.
 
 `cosign` — v3.1.5 (устанавливается через `sigstore/cosign-installer@v4.1.4`);
 в v3 подпись blob'а хранится в Sigstore bundle (`.sigstore.json`), а не в паре

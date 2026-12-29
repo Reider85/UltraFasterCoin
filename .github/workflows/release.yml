@@ -2,16 +2,57 @@ name: Release
 
 on:
   push:
+    branches: ['**']
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   CARGO_TERM_COLOR: always
   SOURCE_DATE_EPOCH: "1700000000" # TODO(ADR-0025): зафиксировать каноническую среду сборки
 
 jobs:
+  tag:
+    name: create release tag
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    outputs:
+      name: ${{ steps.tag.outputs.name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create or reuse tag and release
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_VERSION: "0.2.0" # последняя релизная версия в CHANGELOG.md; TODO(UFC-172): changelog-driven versioning
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="v${BASE_VERSION}-push.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-g${GITHUB_SHA::7}"
+          fi
+          if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            git -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                tag -a "$tag" -m "Automated release for ${GITHUB_REF} (${GITHUB_SHA})"
+            git push origin "refs/tags/${tag}"
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" \
+              --prerelease \
+              --title "$tag" \
+              --target "${GITHUB_SHA}" \
+              --notes "Automated release for ${GITHUB_REF} (${GITHUB_SHA})"
+          fi
+          echo "name=${tag}" >> "$GITHUB_OUTPUT"
+
   build:
     name: build (linux x86_64)
     runs-on: ubuntu-26.04
@@ -125,7 +166,7 @@ jobs:
 
   provenance:
     name: SLSA provenance (generic)
-    needs: [build, repro-check]
+    needs: [build, repro-check, tag]
     uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
     permissions:
       actions: read
@@ -135,10 +176,11 @@ jobs:
       base64-subjects: ${{ needs.build.outputs.hashes }}
       provenance-name: ufc-node.intoto.jsonl
       upload-assets: true
+      upload-tag-name: ${{ needs.tag.outputs.name }}
 
   verify:
     name: verify signature and provenance
-    needs: [build, sign, provenance]
+    needs: [build, sign, provenance, tag]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -163,18 +205,24 @@ jobs:
           cosign verify-blob \
             --bundle ufc-node-x86_64-unknown-linux-gnu.sigstore.json \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity-regexp '^https://github\.com/Reider85/UltraFasterCoin/\.github/workflows/release\.yml@refs/tags/v.+$' \
+            --certificate-identity-regexp '^https://github\.com/Reider85/UltraFasterCoin/\.github/workflows/release\.yml@refs/(heads/.+|tags/v.+)$' \
             ufc-node-x86_64-unknown-linux-gnu
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            source_flag="--source-tag"
+          else
+            source_flag="--source-branch"
+          fi
           slsa-verifier verify-artifact \
             ufc-node-x86_64-unknown-linux-gnu \
             --provenance-path ufc-node.intoto.jsonl \
             --source-uri github.com/Reider85/UltraFasterCoin \
-            --source-tag "${GITHUB_REF_NAME}"
+            "${source_flag}" "${GITHUB_REF_NAME}"
 
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          tag_name: ${{ needs.tag.outputs.name }}
+          prerelease: ${{ contains(needs.tag.outputs.name, '-') }}
           files: |
             dist/ufc-node-x86_64-unknown-linux-gnu
             dist/SHA256SUMS.txt

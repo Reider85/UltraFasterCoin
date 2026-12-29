@@ -209,8 +209,8 @@ Reviewers run this (derived from `ARCHITECT.md` §5 invariants and §1 principle
 ## Branching and releases
 
 - **`main`** — the only long-lived branch. PRs require passing CI on all three platforms.
-- **No tagged releases yet.** The project is at Stage 0 (Foundation); `ROADMAP.md` maps each stage to a planned changelog entry (`0.1.0 — foundation`, `0.2.0 — core + VM + state`, …). Stages are tagged only after their Definition of Done is verified — never declared in prose.
-- **Reproducible builds** (cosign + SLSA provenance) are planned under UFC-017 — until that lands, do not claim build reproducibility in docs or release notes.
+- **Per-push prereleases.** `.github/workflows/release.yml` runs on every push to any branch (and on manual `v*` tags), creating a unique prerelease tag `v<base>-push.<run>.<attempt>-g<sha>` and a GitHub Release with the build artifact, `SHA256SUMS.txt`, keyless cosign signature and SLSA provenance. The base version follows the latest released section of `CHANGELOG.md` (`0.1.0 — foundation`, `0.2.0 — core + VM + state`, …); changelog-driven versioning is tracked separately under UFC-172. These are automated push builds, not stable stage releases — a stage is declared complete only by its Definition of Done verification in `ROADMAP.md`, never in prose.
+- **Reproducible builds** (UFC-017): `release.yml` performs two clean `--locked --release` builds and compares SHA256, signs keyless via GitHub OIDC and verifies cosign + SLSA provenance. See [`docs/ops/REPRODUCIBLE.md`](docs/ops/REPRODUCIBLE.md) for verification commands and the exact determinism boundaries.
 
 ---
 
