@@ -23,6 +23,9 @@ functions + precompiles + инверсия зависимостей через `
   операции, типизированный `OutOfGas`, версионированная таблица весов.
 - `limits.rs` (P1-06) — код 24 КБ, storage 1 МиБ на контракт, глубина 1024,
   EIP-150-стиль reentrancy (gas-limited), checked arithmetic.
+- `json_abi.rs` / `wit.rs` (P1-07/UFC-032) — схема JSON ABI и частичная
+  генерация WIT из ABI; каноническая упаковка аргументов — в
+  `ufc_core::abi_codec`, `serde_json` не попадает в consensus-путь.
 
 ### Precompiles (P1-04)
 
@@ -75,7 +78,7 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 | Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), реализовано; доступны через `precompile_call` |
 | Gas metering / host weights / OutOfGas revert | P1-05 (UFC-030), реализовано; веса provisional |
 | Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), реализовано: `CodeTooLarge` / `StorageLimitExceeded` / `DepthLimitExceeded`, EIP-150-стиль (gas-limited) |
-| JSON ABI / WIT | P1-07 (UFC-032), не реализовано |
+| JSON ABI / WIT | P1-07 (UFC-032), реализовано: `src/json_abi.rs`, `src/wit.rs`, канонический кодек `ufc_core::abi_codec`; golden `tests/golden/abi.json`, `tests/golden/abi.wit` (WIT — частичная генерация) |
 
 ## Параметры с пометкой `TODO(ADR-xxxx amendment)` (правило 10)
 
@@ -119,3 +122,7 @@ relaxed-SIMD- и memory64-кода (`tests/fixtures/*_rejected.wat`); golden
 WASM-trap при арифметическом overflow, checked-арифметика без паник;
 фикстуры `code_too_large.wat`, `storage_limit.wat`, `reentrant_call.wat`,
 `arith_overflow.wat`.
+`tests/json_abi.rs` (P1-07): golden `tests/golden/abi.json` (ABI JSON →
+канонические байты вызова → fixture `abi_echo.wat` → декод результата),
+golden `tests/golden/abi.wit` и пример `examples/gen_wit.rs` (частичная
+генерация WIT), типизированные отказы.

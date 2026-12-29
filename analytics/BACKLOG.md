@@ -378,6 +378,8 @@ unapply/apply roundtrip на `State` и `RegtestExecutor`. `CHANGELOG.md`:
 
 Сверка BF-08 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-028): в корневом `Cargo.toml` зависимость `wasmi` закреплена через `default-features = false` с features `["auto-dispatch", "stable", "std", "validate", "wat"]` — без `simd` и `memory64` (последний ранее входил в `default`, из-за чего `memory64`-модули принимались вопреки документации). Добавлены негативные фикстуры `tests/fixtures/{simd,relaxed_simd,memory64}_rejected.wat`, регрессионный тест `simd_relaxed_simd_and_memory64_are_rejected_by_determinism_policy` в `vm_host_functions.rs` и соответствующие кейсы в differential-корпус; все три расширения отвергаются валидатором с `VmError::InvalidBytecode` в обоих движках. Политика детерминизма в `ufc-vm-wasm/src/lib.rs` и `README.md` приведена в соответствие с реальной сборкой. Golden-векторы и статус `UFC-028` (`DONE (P1-03)`) не меняются.
 
+Сверка BF-09 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-032): протухшая строка таблицы «Честный статус» в `crates/ufc-vm-wasm/README.md` («JSON ABI / WIT | P1-07 (UFC-032), не реализовано») приведена в соответствие с кодом и BACKLOG: реализованы `src/json_abi.rs`, `src/wit.rs` (частичная генерация WIT), канонический кодек `ufc_core::abi_codec`, golden `tests/golden/abi.json` / `abi.wit`, тесты `tests/json_abi.rs` и пример `examples/gen_wit.rs`; также дополнены разделы «Состав» и «Тесты». Код, golden-векторы и статус `UFC-032` (`DONE (P1-07)`) не меняются.
+
 Явные переносы DoD Этапа 1 (инвариант #29, Honesty):
 - «Fuzzing: 0 crashes за 7 дней на новых targets» — заменено фактически
   выполненными 60-секундными smoke-прогонами всех новых таргетов и
