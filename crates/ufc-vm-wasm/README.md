@@ -48,8 +48,15 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 ## Детерминизм
 
 - `floats(false)`: float-опкоды отклоняются валидатором (решение P1-03).
-- SIMD/relaxed-SIMD/memory64 не включены в сборку `wasmi`; `multi_memory`,
-  `tail_call`, `reference_types` отключены явно; `allow_start_fn(false)`.
+- SIMD/relaxed-SIMD/memory64 исключены из сборки `wasmi`: в корневом
+  `Cargo.toml` закреплён набор features без `simd` и `memory64` (последний
+  входил в `default`). Модули с v128/relaxed-SIMD/`memory i64` отвергаются
+  валидатором (`VmError::InvalidBytecode`) — негативные фикстуры
+  `simd_rejected.wat`, `relaxed_simd_rejected.wat`, `memory64_rejected.wat`.
+- `multi_memory`, `tail_call`, `reference_types` отключены явно в `Config`;
+  `allow_start_fn(false)`. Оставшиеся расширения (mutable-global, multi-value,
+  sign-extension, bulk-memory, extended-const) детерминированы и покрыты
+  differential-корпусом.
 - `consume_fuel(true)` (P1-05/UFC-030): инструкции считаются fuel-счётчиком
   wasmi; веса host-функций списываются до операции; `gas_left` возвращает
   реальный остаток; `gas_used` — детерминированная функция от `(code, input,
@@ -99,7 +106,8 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 `cargo test -p ufc-vm-wasm` — интеграционные тесты на закоммиченных
 `tests/fixtures/*.wat`: storage roundtrip, emit_log, call/delegatecall/staticcall
 (включая нарушение read-only), revert, crypto, block_context, gas_left,
-типизированные ошибки байткода/экспортов/лимитов и отказ float-кода; golden
+типизированные ошибки байткода/экспортов/лимитов, отказ float-, SIMD-,
+relaxed-SIMD- и memory64-кода (`tests/fixtures/*_rejected.wat`); golden
 `tests/golden/precompiles.json` (все 6 прекомпайлов, валидные и невалидные
 входы) и fixture `precompile_call.wat` (вызов всех 6 из WASM-контракта).
 `tests/gas_metering.rs` (P1-05): golden `tests/golden/gas.json` с фиксированными

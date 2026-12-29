@@ -41,7 +41,7 @@ tiny-keccak = { version = "2", features = ["keccak"] }
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-wasmi = "2.0"
+wasmi = { version = "2.0", default-features = false, features = ["auto-dispatch", "stable", "std", "validate", "wat"] }
 wasmtime = { version = "50.0.5", default-features = false, features = ["anyhow", "cranelift", "runtime", "std"] }
 wat = "1"
 zeroize = "1"

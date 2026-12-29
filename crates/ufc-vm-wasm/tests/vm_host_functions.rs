@@ -394,3 +394,23 @@ fn floating_point_bytecode_is_rejected_by_determinism_policy() {
         Err(VmError::InvalidBytecode(_))
     ));
 }
+
+#[test]
+fn simd_relaxed_simd_and_memory64_are_rejected_by_determinism_policy() {
+    let executor = WasmExecutor::new();
+    let mut host = TestHost::new(&executor);
+    for name in [
+        "simd_rejected",
+        "relaxed_simd_rejected",
+        "memory64_rejected",
+    ] {
+        let code = fixture(name);
+        assert!(
+            matches!(
+                executor.execute(&mut host, &code, &[], &params()),
+                Err(VmError::InvalidBytecode(_))
+            ),
+            "{name} must be rejected by wasmi validation"
+        );
+    }
+}

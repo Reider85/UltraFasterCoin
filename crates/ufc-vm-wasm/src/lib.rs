@@ -11,11 +11,19 @@
 //!   любой модуль с f32/f64-опкодами отклоняется на валидации. Это устраняет
 //!   неопределённость NaN/округлений и делает результат независимым от железа
 //!   (аксиома 1 ARCHITECT §1, инвариант 1).
-//! - SIMD, relaxed-SIMD и memory64 **не включены в сборке wasmi** (feature
-//!   flags), поэтому такие модули отвергаются валидатором; дополнительно
-//!   отключены `multi_memory`, `tail_call` и `reference_types` — расширения,
-//!   чья семантика может расходиться между движками (задел на differential
-//!   wasmi vs wasmtime).
+//! - SIMD, relaxed-SIMD и memory64 **исключены из сборки `wasmi`**: корневой
+//!   `Cargo.toml` фиксирует `wasmi` с `default-features = false` и набором
+//!   features без `simd` и `memory64` (последний входил в `default`). Модули с
+//!   v128/relaxed-SIMD или `memory i64` отвергаются валидатором с
+//!   `VmError::InvalidBytecode`; негативные фикстуры
+//!   `tests/fixtures/{simd,relaxed_simd,memory64}_rejected.wat` защищают
+//!   политику от случайного включения features при сборке.
+//! - Дополнительно `Config` отключает `multi_memory`, `tail_call` и
+//!   `reference_types` — расширения, чья семантика может расходиться между
+//!   движками (задел на differential wasmi vs wasmtime).
+//!   Оставшиеся включённые расширения (mutable-global, multi-value,
+//!   sign-extension, bulk-memory, extended-const) детерминированы в wasmi
+//!   и совпадают в differential-корпусе.
 //! - `allow_start_fn(false)`: стартовые функции не исполняются — побочные
 //!   эффекты возможны только через явный вызов entry-функции.
 //! - `consume_fuel(true)` (P1-05/UFC-030): инструкции считаются fuel-счётчиком

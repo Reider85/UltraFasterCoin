@@ -1143,6 +1143,19 @@ fn corpus() -> Vec<Case> {
         gas_limit: 1_000_000,
         static_context: false,
     });
+    for name in [
+        "simd_rejected",
+        "relaxed_simd_rejected",
+        "memory64_rejected",
+    ] {
+        cases.push(Case {
+            label: name,
+            code: fixture(name),
+            input: Vec::new(),
+            gas_limit: 1_000_000,
+            static_context: false,
+        });
+    }
     cases.push(Case {
         label: "missing_invoke_export",
         code: wat::parse_str("(module (memory (export \"memory\") 1))").unwrap(),
