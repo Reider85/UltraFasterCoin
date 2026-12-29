@@ -41,6 +41,24 @@ const STORAGE_WAT: &str = r#"
       (call $read (i32.const 0) (i32.const 1024) (i32.const 64)))))
 "#;
 
+const TRAP_WAT: &str = r#"
+(module
+  (memory (export "memory") 1)
+  ;; Реальный integer overflow → контролируемый WASM-trap (не OutOfGas).
+  (func (export "invoke") (param $ptr i32) (param $len i32) (result i32)
+    (i32.div_s (i32.const -2147483648) (i32.const -1))))
+"#;
+
+const REVERT_WAT: &str = r#"
+(module
+  (import "ufc" "emit_log" (func $emit (param i32 i32)))
+  (memory (export "memory") 1)
+  ;; Испускает лог и возвращает FAILURE: эффекты откатываются, gas отчитывается.
+  (func (export "invoke") (param $ptr i32) (param $len i32) (result i32)
+    (call $emit (i32.const 0) (i32.const 4))
+    (i32.const 0)))
+"#;
+
 struct Account {
     secret: SecretKey,
     pubkey: Vec<u8>,
@@ -248,7 +266,68 @@ fn call_executes_vm_with_gas_logs_and_storage() {
         .expect("failed receipt");
     assert_eq!(failed.status, RECEIPT_STATUS_FAILURE);
     assert!(failed.logs.is_empty());
+    // При лимите 1 wasmi прерывает до списания топлива за блок инструкций,
+    // поэтому OOG-расход может быть 0; не-OOG провалы проверяются отдельно
+    // ниже в `failed_vm_calls_report_actual_gas_used` (BF-11).
+    assert!(failed.gas_used <= 1, "OOG gas_used={}", failed.gas_used);
     assert_eq!(executor.account(&account.key).unwrap().nonce, 5);
+}
+
+#[test]
+fn failed_vm_calls_report_actual_gas_used() {
+    // BF-11: trap и revert (не OutOfGas) обязаны отчитывать реальный расход gas.
+    let account = funded_account();
+    let mut executor = regtest(&account, 100_000);
+    let gas_limit = 1_000_000;
+
+    let mut contracts = Vec::new();
+    for (nonce, wat) in [TRAP_WAT, REVERT_WAT].into_iter().enumerate() {
+        let code = wat::parse_str(wat).expect("parse wat");
+        let deploy = signed_tx(
+            &account,
+            &TxPayload::Create { code: code.clone() },
+            nonce as u64,
+        );
+        executor.apply_transaction(&deploy).expect("deploy");
+        let mut material = account.key.to_vec();
+        material.extend_from_slice(&(nonce as u64).to_le_bytes());
+        contracts.push(account_key(&material));
+    }
+
+    let cases = [("trap", contracts[0]), ("revert", contracts[1])];
+    for (nonce, (label, contract)) in cases.into_iter().enumerate() {
+        let tx = signed_tx(
+            &account,
+            &TxPayload::Call {
+                contract,
+                input: b"input".to_vec(),
+                gas_limit,
+            },
+            2 + nonce as u64,
+        );
+        let receipt = executor
+            .apply_transaction(&tx)
+            .expect("failed call receipt");
+        assert_eq!(receipt.status, RECEIPT_STATUS_FAILURE, "{label}");
+        assert!(receipt.logs.is_empty(), "{label}");
+        assert!(receipt.gas_used > 0, "{label}: gas_used must be > 0");
+        assert!(
+            receipt.gas_used < gas_limit,
+            "{label}: gas_used must be < limit"
+        );
+        assert_eq!(
+            executor.receipt(&txid(&encode_transaction(&tx))),
+            Some(&receipt)
+        );
+
+        // Расход детерминирован: unapply + повторное применение дают тот же receipt.
+        executor.unapply_last().expect("unapply failed call");
+        let replayed = executor
+            .apply_transaction(&tx)
+            .expect("reapply failed call");
+        assert_eq!(replayed, receipt, "{label}: receipt not deterministic");
+    }
+    assert_eq!(executor.storage(&contracts[1], &[0u8; 32]), None);
 }
 
 #[test]

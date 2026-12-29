@@ -327,6 +327,41 @@ fn recursive_calls_exhaust_gas_without_panicking() {
     );
 }
 
+#[test]
+fn execute_with_failure_reports_gas_for_non_oog_errors() {
+    // BF-11: trap, revert и static-write deny обязаны отчитывать реальный расход.
+    let executor = WasmExecutor::new();
+    let gas_limit = 1_000_000;
+    let cases = [
+        ("arith_overflow", false, "invoke"),
+        ("revert", false, "contract reverted"),
+        ("static_violation", true, "storage write denied"),
+    ];
+    for (fixture, static_context, expected) in cases {
+        let mut host = GasHost::new(&executor);
+        let bytes = code(fixture);
+        let mut p = params(gas_limit, 0);
+        p.static_context = static_context;
+        let failure = executor
+            .execute_with_failure(&mut host, &bytes, &[0u8; 32], &p)
+            .expect_err("non-OOG failure");
+        assert!(
+            failure.error.to_string().contains(expected),
+            "{fixture}: unexpected error {}",
+            failure.error
+        );
+        assert!(
+            failure.gas_used > 0 && failure.gas_used < gas_limit,
+            "{fixture}: gas_used {} out of (0, {gas_limit})",
+            failure.gas_used
+        );
+        let error = executor
+            .execute(&mut host, &bytes, &[0u8; 32], &p)
+            .expect_err("same error via execute");
+        assert_eq!(error, failure.error);
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 

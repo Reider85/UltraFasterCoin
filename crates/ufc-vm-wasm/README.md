@@ -64,7 +64,10 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
   wasmi; веса host-функций списываются до операции; `gas_left` возвращает
   реальный остаток; `gas_used` — детерминированная функция от `(code, input,
   state)`. Источник лимита — `ExecutionParams.gas_limit` (блок остаётся
-  placeholder до P1-09). OutOfGas → полный revert кадра.
+  placeholder до P1-09). OutOfGas → полный revert кадра; при любом другом
+  провале кадра `Executor::execute_with_failure` отдаёт фактический расход
+   через `VmFailure.gas_used` (BF-11), а `execute` сохраняет прежний
+   `Result<ExecutionOutcome, VmError>`.
 - Ни wall-clock, ни RNG, ни I/O в консенсусном пути.
 
 ## Честный статус (инвариант #29)

@@ -20,7 +20,7 @@ use ufc_core::state::{
 use ufc_core::tx_types::{account_key, TxPayload, STAKE_SLOT_KEY};
 use ufc_core::vm_traits::{
     BlockContext, CallKind, CallOutcome, CallRequest, ExecutionParams, Executor, Host, HostError,
-    Log, VmError, ROUND_PLACEHOLDER,
+    Log, VmError, VmFailure, ROUND_PLACEHOLDER,
 };
 use ufc_vm_wasm::WasmExecutor;
 
@@ -255,13 +255,13 @@ fn account_op(address: [u8; 32], old: Option<AccountWire>, new: AccountWire) -> 
     }
 }
 
-fn vm_failure_receipt(error: &VmError) -> Receipt {
+/// Receipt проваленного VM-вызова (BF-11): `gas_used` берётся из фактического
+/// расхода кадра, переданного executor'ом. `0` возможен только если расход
+/// действительно неизмерим (fallback в `Executor::execute_with_failure`).
+fn vm_failure_receipt(failure: &VmFailure) -> Receipt {
     Receipt {
         status: RECEIPT_STATUS_FAILURE,
-        gas_used: match error {
-            VmError::OutOfGas { used, .. } => *used,
-            _ => 0,
-        },
+        gas_used: failure.gas_used,
         logs: Vec::new(),
     }
 }
@@ -562,7 +562,9 @@ impl RegtestExecutor {
                 let (result, writes) = {
                     let mut host =
                         StateHost::new(&self.state, &self.codes, &self.vm, block, contract);
-                    let outcome = self.vm.execute(&mut host, &code, &input, &params);
+                    let outcome = self
+                        .vm
+                        .execute_with_failure(&mut host, &code, &input, &params);
                     (outcome, host.writes)
                 };
                 match result {
@@ -581,7 +583,7 @@ impl RegtestExecutor {
                             logs: outcome.logs.iter().map(|log| log.data.clone()).collect(),
                         }
                     }
-                    Err(error) => vm_failure_receipt(&error),
+                    Err(failure) => vm_failure_receipt(&failure),
                 }
             }
             TxPayload::Blob { data } => {

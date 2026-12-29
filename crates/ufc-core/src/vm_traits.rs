@@ -97,6 +97,28 @@ pub struct ExecutionParams {
     pub call_depth: u32,
 }
 
+/// Провал исполнения контракта вместе с фактически израсходованным gas
+/// (BF-11): receipt обязан отражать расход и при trap/revert/лимитах,
+/// а не только при `OutOfGas`.
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+#[error("{error}")]
+pub struct VmFailure {
+    /// Типизированная причина провала.
+    pub error: VmError,
+    /// Gas, реально израсходованный кадром до провала (не превышает лимит).
+    /// `0` допустим только если расход неизмерим (например, ошибка до
+    /// инициализации счётчика топлива кадра).
+    pub gas_used: u64,
+}
+
+impl From<VmError> for VmFailure {
+    /// Fallback `gas_used: 0` для ошибок до начала metering (или когда расход
+    /// неизмерим); metering-движки обязаны явно указать фактический расход.
+    fn from(error: VmError) -> Self {
+        Self { error, gas_used: 0 }
+    }
+}
+
 /// Результат исполнения контракта.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionOutcome {
@@ -273,4 +295,22 @@ pub trait Executor {
         input: &[u8],
         params: &ExecutionParams,
     ) -> Result<ExecutionOutcome, VmError>;
+
+    /// Исполнить то же, что [`Executor::execute`], но сохранить фактический
+    /// расход gas и при провале кадра (BF-11, P1-05/UFC-030, P1-08/UFC-034).
+    ///
+    /// Реализация по умолчанию возвращает `gas_used: 0`: fallback `0`
+    /// допустим только для executor'ов, где расход действительно неизмерим
+    /// (тестовые/кастомные хосты без metering). Metering-движки обязаны
+    /// переопределить метод и отчитать израсходованный gas.
+    fn execute_with_failure(
+        &self,
+        host: &mut dyn Host,
+        code: &[u8],
+        input: &[u8],
+        params: &ExecutionParams,
+    ) -> Result<ExecutionOutcome, VmFailure> {
+        self.execute(host, code, input, params)
+            .map_err(|error| VmFailure { error, gas_used: 0 })
+    }
 }

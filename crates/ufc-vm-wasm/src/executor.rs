@@ -6,7 +6,7 @@
 
 use ufc_core::{
     serialize::{RECEIPT_STATUS_FAILURE, RECEIPT_STATUS_SUCCESS},
-    vm_traits::{ExecutionOutcome, ExecutionParams, Executor, Host, VmError},
+    vm_traits::{ExecutionOutcome, ExecutionParams, Executor, Host, VmError, VmFailure},
 };
 use wasmi::{Config, Engine, Extern, Instance, Linker, Module, Store, TypedFunc};
 
@@ -106,30 +106,41 @@ impl Executor for WasmExecutor {
         input: &[u8],
         params: &ExecutionParams,
     ) -> Result<ExecutionOutcome, VmError> {
+        self.execute_with_failure(host, code, input, params)
+            .map_err(|failure| failure.error)
+    }
+
+    fn execute_with_failure(
+        &self,
+        host: &mut dyn Host,
+        code: &[u8],
+        input: &[u8],
+        params: &ExecutionParams,
+    ) -> Result<ExecutionOutcome, VmFailure> {
         if code.len() > MAX_CODE_LEN {
-            return Err(VmError::CodeTooLarge {
+            return Err(VmFailure::from(VmError::CodeTooLarge {
                 len: code.len(),
                 max: MAX_CODE_LEN,
-            });
+            }));
         }
         if params.call_depth >= limits::MAX_CALL_DEPTH {
-            return Err(VmError::DepthLimitExceeded {
+            return Err(VmFailure::from(VmError::DepthLimitExceeded {
                 depth: params.call_depth,
                 max: limits::MAX_CALL_DEPTH,
-            });
+            }));
         }
         if input.len() > MAX_HOST_BUFFER {
-            return Err(VmError::LimitExceeded {
+            return Err(VmFailure::from(VmError::LimitExceeded {
                 field: "input",
                 len: input.len(),
                 max: MAX_HOST_BUFFER,
-            });
+            }));
         }
         if params.entry != "invoke" {
-            return Err(VmError::NotImplemented {
+            return Err(VmFailure::from(VmError::NotImplemented {
                 feature: "custom entry function",
                 issue: "UFC-028",
-            });
+            }));
         }
 
         let (mut store, instance, entry) = self.instantiate(
@@ -165,26 +176,35 @@ impl Executor for WasmExecutor {
                 i32::try_from(input.len()).unwrap_or(i32::MAX),
             ),
         );
+        // BF-11: расход кадра измеряется по remaining fuel до разрушения store
+        // и пробрасывается для любого провала (trap, revert, лимиты, host error).
         let gas_used = params
             .gas_limit
             .saturating_sub(fuel_to_gas(store.get_fuel().unwrap_or(0)));
         let context = store.into_data();
+        let failure = |error: VmError| VmFailure {
+            gas_used: match &error {
+                VmError::OutOfGas { used, .. } => (*used).min(params.gas_limit),
+                _ => gas_used,
+            },
+            error,
+        };
         if let Some(error) = context.error {
-            return Err(error);
+            return Err(failure(error));
         }
         let status = call_result.map_err(|error| {
             if error.as_trap_code() == Some(wasmi::TrapCode::OutOfFuel) {
-                VmError::OutOfGas {
+                failure(VmError::OutOfGas {
                     limit: params.gas_limit,
                     used: gas_used,
-                }
+                })
             } else {
-                into_vm_error(&params.entry, error)
+                failure(into_vm_error(&params.entry, error))
             }
         })?;
         match status {
             s if s == i32::from(RECEIPT_STATUS_SUCCESS) => {
-                let logs = context.commit()?;
+                let logs = context.commit().map_err(failure)?;
                 Ok(ExecutionOutcome {
                     status: RECEIPT_STATUS_SUCCESS,
                     output: Vec::new(),
@@ -192,15 +212,15 @@ impl Executor for WasmExecutor {
                     gas_used,
                 })
             }
-            s if s == i32::from(RECEIPT_STATUS_FAILURE) => Err(VmError::ContractRevert),
-            other => Err(VmError::InvalidInput {
+            s if s == i32::from(RECEIPT_STATUS_FAILURE) => Err(failure(VmError::ContractRevert)),
+            other => Err(failure(VmError::InvalidInput {
                 function: "invoke",
                 reason: if other > 0 {
                     "unknown positive status"
                 } else {
                     "unknown negative status"
                 },
-            }),
+            })),
         }
     }
 }
