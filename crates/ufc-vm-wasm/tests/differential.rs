@@ -1109,10 +1109,11 @@ fn corpus() -> Vec<Case> {
         "precompile_call",
         vec![0x7f, 0x01],
     );
+    push_fixture(&mut cases, "arith_overflow", "arith_overflow", Vec::new());
     push_fixture(
         &mut cases,
-        "arith_overflow",
-        "arith_overflow",
+        "arith_div_zero",
+        "arith_div_zero",
         vec![0, 0, 0, 0],
     );
     push_fixture(&mut cases, "storage_limit", "storage_limit", Vec::new());

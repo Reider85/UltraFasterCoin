@@ -380,6 +380,8 @@ unapply/apply roundtrip на `State` и `RegtestExecutor`. `CHANGELOG.md`:
 
 Сверка BF-09 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-032): протухшая строка таблицы «Честный статус» в `crates/ufc-vm-wasm/README.md` («JSON ABI / WIT | P1-07 (UFC-032), не реализовано») приведена в соответствие с кодом и BACKLOG: реализованы `src/json_abi.rs`, `src/wit.rs` (частичная генерация WIT), канонический кодек `ufc_core::abi_codec`, golden `tests/golden/abi.json` / `abi.wit`, тесты `tests/json_abi.rs` и пример `examples/gen_wit.rs`; также дополнены разделы «Состав» и «Тесты». Код, golden-векторы и статус `UFC-032` (`DONE (P1-07)`) не меняются.
 
+Сверка BF-10 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-031): фикстура `crates/ufc-vm-wasm/tests/fixtures/arith_overflow.wat` теперь вызывает реальный integer overflow (`i32.div_s -2147483648 -1` → `integer overflow`), а прежний путь деления на ноль вынесен в `arith_div_zero.wat` (делитель из входных байтов по адресу 0). В `tests/vm_limits.rs` оба случая проверяются на типизированный `VmError::Invoke` с уточнением `reason` (`integer overflow` / `integer divide by zero`), без паники; оба кейса добавлены в differential-корпус (`tests/differential.rs`) и fuzz-корпус (`fuzz/harness/src/lib.rs`), README крейта дополнен. Golden-векторы и статус `UFC-031` (`DONE (P1-06)`) не меняются.
+
 Явные переносы DoD Этапа 1 (инвариант #29, Honesty):
 - «Fuzzing: 0 crashes за 7 дней на новых targets» — заменено фактически
   выполненными 60-секундными smoke-прогонами всех новых таргетов и

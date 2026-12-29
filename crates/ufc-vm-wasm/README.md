@@ -119,9 +119,9 @@ relaxed-SIMD- и memory64-кода (`tests/fixtures/*_rejected.wat`); golden
 `write_then_hash.wat`, `write_then_call.wat`.
 `tests/vm_limits.rs` (P1-06): golden `tests/golden/vm_limits.json`,
 типизированные лимиты (код/storage/глубина), EIP-150-ограничение рекурсии,
-WASM-trap при арифметическом overflow, checked-арифметика без паник;
-фикстуры `code_too_large.wat`, `storage_limit.wat`, `reentrant_call.wat`,
-`arith_overflow.wat`.
+WASM-trap при арифметическом overflow и делении на ноль, checked-арифметика
+без паник; фикстуры `code_too_large.wat`, `storage_limit.wat`,
+`reentrant_call.wat`, `arith_overflow.wat`, `arith_div_zero.wat`.
 `tests/json_abi.rs` (P1-07): golden `tests/golden/abi.json` (ABI JSON →
 канонические байты вызова → fixture `abi_echo.wat` → декод результата),
 golden `tests/golden/abi.wit` и пример `examples/gen_wit.rs` (частичная

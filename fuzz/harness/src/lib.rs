@@ -27,6 +27,7 @@ const FIXTURE_WAT: &[&str] = &[
     include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/storage_limit.wat"),
     include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/code_too_large.wat"),
     include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/arith_overflow.wat"),
+    include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/arith_div_zero.wat"),
     include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/crypto_hashes.wat"),
     include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/secp_verify.wat"),
     include_str!("../../../crates/ufc-vm-wasm/tests/fixtures/bls_verify.wat"),

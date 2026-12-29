@@ -282,14 +282,42 @@ fn arithmetic_overflow_in_contract_is_controlled_wasm_error() {
         .execute(
             &mut host,
             &fixture("arith_overflow"),
+            &[],
+            &params(1_000_000, 0),
+        )
+        .unwrap_err();
+    match error {
+        VmError::Invoke { reason, .. } => {
+            assert!(
+                reason.contains("integer overflow"),
+                "i32::MIN / -1 must trap with integer overflow: {reason}"
+            );
+        }
+        other => panic!("WASM overflow trap must be a typed error, not a panic: {other}"),
+    }
+}
+
+#[test]
+fn division_by_zero_in_contract_is_controlled_wasm_error() {
+    let executor = WasmExecutor::new();
+    let mut host = LimitsHost::new(&executor);
+    let error = executor
+        .execute(
+            &mut host,
+            &fixture("arith_div_zero"),
             &[0, 0, 0, 0],
             &params(1_000_000, 0),
         )
         .unwrap_err();
-    assert!(
-        matches!(error, VmError::Invoke { .. }),
-        "WASM trap must be a typed error, not a panic: {error}"
-    );
+    match error {
+        VmError::Invoke { reason, .. } => {
+            assert!(
+                reason.contains("integer divide by zero"),
+                "division by zero must trap with divide-by-zero: {reason}"
+            );
+        }
+        other => panic!("WASM divide-by-zero trap must be a typed error, not a panic: {other}"),
+    }
 }
 
 #[test]
