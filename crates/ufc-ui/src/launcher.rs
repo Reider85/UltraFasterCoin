@@ -419,10 +419,14 @@ impl LauncherApp {
     }
 
     /// Переключает экран и синхронизирует фокус навигации.
-    /// При уходе с экрана транзакций ключ подписи затирается из памяти.
+    /// При уходе с экрана Wallet мнемоника и пароли затираются из памяти;
+    /// при уходе с экрана транзакций затирается ключ подписи.
     pub fn set_screen(&mut self, screen: Screen) {
         if screen != Screen::NewTransaction {
             self.tx_builder.wipe_secrets();
+        }
+        if screen != Screen::Wallet {
+            self.wallet.wipe_secrets();
         }
         self.screen = screen;
         self.focus = screen.index();

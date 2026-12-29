@@ -318,3 +318,57 @@ fn keyboard_navigation_reaches_wallet_controls() {
 
     fs::remove_dir_all(&dir).expect("cleanup");
 }
+
+#[test]
+fn screen_switch_wipes_wallet_secrets() {
+    let dir = temp_dir("wipe-on-switch");
+    let path = dir.join("agent-wallet.keystore");
+    let ctx = Context::default();
+    let mut app = LauncherApp::new(Settings::default());
+    app.wallet.path = path;
+
+    app.set_screen(Screen::Wallet);
+    app.wallet.begin_create().expect("begin create");
+    let phrase = app
+        .wallet
+        .mnemonic_phrase()
+        .expect("mnemonic shown on create")
+        .to_string();
+    app.wallet.set_password(PASSWORD);
+    app.wallet.set_confirm_password(PASSWORD);
+    app.wallet.saved_confirmed = true;
+    assert!(!app.wallet.secrets_wiped());
+
+    // Оставание на экране Wallet (повторный выбор навигации) секреты не трогает.
+    app.set_screen(Screen::Wallet);
+    assert_eq!(app.wallet.mnemonic_phrase(), Some(phrase.as_str()));
+    assert!(!app.wallet.secrets_wiped());
+
+    // Esc возвращает на Home и затирает мнемонику и пароли.
+    press_input(&ctx, &mut app, EguiKey::Escape, false);
+    assert_eq!(app.screen, Screen::Home);
+    assert!(app.wallet.secrets_wiped());
+    assert_eq!(app.wallet.mnemonic_phrase(), None);
+    assert!(!app.wallet.saved_confirmed);
+
+    // Переход на другой экран через set_screen также затирает секреты.
+    app.set_screen(Screen::Wallet);
+    app.wallet.begin_create().expect("begin create");
+    let phrase = app
+        .wallet
+        .mnemonic_phrase()
+        .expect("mnemonic shown on create")
+        .to_string();
+    app.wallet.set_password(PASSWORD);
+    app.wallet.set_confirm_password(PASSWORD);
+    app.wallet.saved_confirmed = true;
+
+    app.set_screen(Screen::NewTransaction);
+    assert!(app.wallet.secrets_wiped());
+    assert_eq!(app.wallet.mnemonic_phrase(), None);
+    let debug = format!("{:?}", app.wallet);
+    assert!(!debug.contains(&phrase));
+    assert!(!debug.contains(PASSWORD));
+
+    fs::remove_dir_all(&dir).expect("cleanup");
+}
