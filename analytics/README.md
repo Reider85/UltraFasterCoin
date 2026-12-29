@@ -383,7 +383,7 @@ If UltraFasterCoin is useful or interesting to you, **please star the repository
 
 ## Star history and license
 
-[![Star History Chart](https://starchart.cc/Reider85/UltraFasterCoin.svg?variant=adaptive)](https://starchart.cc/Reider85/UltraFasterCoin)
+[![Star History Chart](https://api.star-history.com/svg?repos=Reider85/UltraFasterCoin&type=Date&variant=adaptive)](https://star-history.com/#Reider85/UltraFasterCoin&Date)
 
 Licensed under the **Apache License, Version 2.0** — see [`../LICENSE`](../LICENSE) for the full text.
 

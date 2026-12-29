@@ -82,7 +82,7 @@ The node verifies `EXPECTED_GENESIS_HASH` at startup; run from the repository ro
 
 ## Star history
 
-[![Star History Chart](https://starchart.cc/Reider85/UltraFasterCoin.svg?variant=adaptive)](https://starchart.cc/Reider85/UltraFasterCoin)
+[![Star History Chart](https://api.star-history.com/svg?repos=Reider85/UltraFasterCoin&type=Date&variant=adaptive)](https://star-history.com/#Reider85/UltraFasterCoin&Date)
 
 ## Support
 
