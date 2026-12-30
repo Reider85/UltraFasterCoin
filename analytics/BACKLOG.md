@@ -739,15 +739,18 @@ regtest-ноду → P1-13 (UFC-180); DA-механизм blob → Stage 8 (UFC-
 Сверка P1-13 (нового UFC ID сверх UFC-180 не вводится): `ufc-ui` получил
 зависимость `ufc-node` как библиотеки (ARCHITECT §9.1, `cargo tree` без циклов
 и без `ufc-api`). В `ufc-node/src/regtest.rs` — профиль `RegtestNode` поверх
-`RegtestExecutor`: старт с обязательной сверкой `EXPECTED_GENESIS_HASH`
-(`verify_startup_genesis`, инв. #10; `UFC_GENESIS_PATH`), явная dev-аллокация
+`RegtestExecutor`: старт с обязательной сверкой `EXPECTED_REGTEST_GENESIS_HASH`
+(`verify_startup_regtest_genesis`, инв. #10; `UFC_REGTEST_GENESIS_PATH`), явная dev-аллокация
 баланса выбранного HD-аккаунта отдельным блоком (`RegtestExecutor::allocate_dev_funds`,
 `DEV_FUND_AMOUNT`, `TODO(ADR-0019 amendment)`, не эмиссия сети), подача
 подписанной tx, `receipt_by_hex`, `balance`, `history` по адресу, graceful
 `stop`. События ноды — типизированный EventBus (`mpsc`, без Mutex-polling) +
-структурированный `tracing::info!`, без парсинга stdout. `config/genesis.json`
-имеет `chain_id = 2` (`tufc1`): при старте кошелёк и tx-builder синхронизируют
-сеть с нодой, несовпадение `chain_id`/HRP → типизированная ошибка. Экран Node
+структурированный `tracing::info!`, без парсинга stdout. `config/genesis.regtest.json`
+имеет `chain_id = 3` (`rufc1`, BF-12; testnet-fixture `config/genesis.json`
+остаётся `chain_id = 2` / `tufc1` для автономного `ufc-node`): при старте
+кошелёк и tx-builder (дефолт P1-11 — `rufc1`) синхронизируют сеть с нодой
+без переключения на Testnet, несовпадение `chain_id`/HRP → типизированная
+ошибка. Экран Node
 Dashboard (`ufc-ui/src/node_dashboard.rs`) показывает статус, chain_id, genesis
 hash, счётчики блоков/tx, state root, receipt `{ gas_used, logs, status }`,
 балансы и историю по адресу; раунды/сертификаты/комитет и потеря состояния при

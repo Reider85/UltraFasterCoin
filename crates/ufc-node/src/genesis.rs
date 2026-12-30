@@ -7,11 +7,14 @@ use crate::error::Error;
 use serde::Deserialize;
 use ufc_core::{
     serialize::{encode_genesis, genesis_hash, Allocation, Genesis, FORMAT_VERSION},
-    EXPECTED_GENESIS_HASH,
+    EXPECTED_GENESIS_HASH, EXPECTED_REGTEST_GENESIS_HASH,
 };
 
 /// путь к генезису по умолчанию (относительно корня репозитория).
 pub const GENESIS_PATH: &str = "config/genesis.json";
+
+/// путь к regtest-генезису встроенной ноды (относительно корня репозитория).
+pub const REGTEST_GENESIS_PATH: &str = "config/genesis.regtest.json";
 
 #[derive(Debug, Deserialize)]
 struct GenesisConfig {
@@ -57,13 +60,19 @@ pub fn hash_of(genesis: &Genesis) -> [u8; 32] {
 
 /// Сверяет хэш генезиса с `EXPECTED_GENESIS_HASH` (фатально при несовпадении).
 pub fn verify_genesis(json: &str) -> Result<Genesis, Error> {
+    verify_genesis_with_expected(json, EXPECTED_GENESIS_HASH)
+}
+
+/// Сверяет хэш regtest-генезиса встроенной ноды с `EXPECTED_REGTEST_GENESIS_HASH`.
+pub fn verify_regtest_genesis(json: &str) -> Result<Genesis, Error> {
+    verify_genesis_with_expected(json, EXPECTED_REGTEST_GENESIS_HASH)
+}
+
+fn verify_genesis_with_expected(json: &str, expected: [u8; 32]) -> Result<Genesis, Error> {
     let genesis = build_genesis(json)?;
     let got = hash_of(&genesis);
-    if got != EXPECTED_GENESIS_HASH {
-        return Err(Error::GenesisHashMismatch {
-            expected: EXPECTED_GENESIS_HASH,
-            got,
-        });
+    if got != expected {
+        return Err(Error::GenesisHashMismatch { expected, got });
     }
     Ok(genesis)
 }
@@ -73,4 +82,13 @@ pub fn verify_startup_genesis() -> Result<Genesis, Error> {
     let path = std::env::var("UFC_GENESIS_PATH").unwrap_or_else(|_| GENESIS_PATH.to_string());
     let json = std::fs::read_to_string(path)?;
     verify_genesis(&json)
+}
+
+/// Загружает regtest-генезис встроенной ноды: `UFC_REGTEST_GENESIS_PATH`
+/// или `REGTEST_GENESIS_PATH`, со сверкой `EXPECTED_REGTEST_GENESIS_HASH`.
+pub fn verify_startup_regtest_genesis() -> Result<Genesis, Error> {
+    let path = std::env::var("UFC_REGTEST_GENESIS_PATH")
+        .unwrap_or_else(|_| REGTEST_GENESIS_PATH.to_string());
+    let json = std::fs::read_to_string(path)?;
+    verify_regtest_genesis(&json)
 }

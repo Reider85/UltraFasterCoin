@@ -37,7 +37,7 @@ Stage 0 исполняется промптами P0-01..P0-99: один про�
 
 - Точечно: `cargo test -p ufc-core --test golden_vectors`, `--test serialize_proptest` (10k cases), `cargo test -p ufc-wallet --test wallet_keystore` (~13 с из-за PBKDF2 210k), `cargo test -p ufc-net --test framing`, `cargo test -p ufc-node --test genesis`.
 - Golden-фикстуры в `crates/{ufc-core,ufc-wallet,ufc-net}/tests/golden/*.json`: ломаются при изменении кодировки, HD-деривации или кадра — это их назначение, не перегенерировать без причины.
-- `config/genesis.json` → `ufc_node::genesis`; `EXPECTED_GENESIS_HASH` захардкожен в `ufc-core/src/lib.rs`. Узел сверяет хэш при старте: запускать из корня или задать `UFC_GENESIS_PATH`.
+- `config/genesis.json` → `ufc_node::genesis` (`EXPECTED_GENESIS_HASH`, `chain_id=2`) и `config/genesis.regtest.json` → embedded-нода (`EXPECTED_REGTEST_GENESIS_HASH`, `chain_id=3`); обе константы захардкожены в `ufc-core/src/lib.rs`. Узел сверяет хэш при старте: запускать из корня или задать `UFC_GENESIS_PATH` / `UFC_REGTEST_GENESIS_PATH`.
 - Инвариант #24: `OperatorKeystore` и `AgentKeystore` — разные типы; compile-fail doctest в `ufc-wallet/src/keystore.rs` запрещает передачу операторского ключа в agent-функции.
 
 ## Fuzz

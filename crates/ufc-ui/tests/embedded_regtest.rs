@@ -8,7 +8,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use egui::{vec2, Context, Pos2, RawInput, Rect};
-use ufc_core::EXPECTED_GENESIS_HASH;
+use ufc_core::EXPECTED_REGTEST_GENESIS_HASH;
 use ufc_node::regtest::{NodeEvent, NodeStatus, RegtestNode, RegtestNodeError, DEV_FUND_AMOUNT};
 use ufc_ui::i18n::{lookup, Key, Locale};
 use ufc_ui::launcher::{LauncherApp, Screen, Settings};
@@ -16,7 +16,7 @@ use ufc_ui::node_dashboard::{NodeUiError, FOCUS_TARGETS as NODE_FOCUS};
 use ufc_ui::wallet::{Network, WalletPanel};
 
 const PASSWORD: &str = "correct horse battery staple";
-const GENESIS_FIXTURE: &str = include_str!("../../../config/genesis.json");
+const REGTEST_GENESIS_FIXTURE: &str = include_str!("../../../config/genesis.regtest.json");
 
 fn temp_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -47,27 +47,29 @@ fn embedded_regtest_full_wallet_to_receipt_cycle() {
     let keystore = dir.join("agent.keystore");
     let mut wallet = create_wallet(keystore.clone());
 
-    let mut node = RegtestNode::start_from_json(GENESIS_FIXTURE).expect("start verified genesis");
-    assert_eq!(node.genesis_hash(), EXPECTED_GENESIS_HASH);
-    assert_eq!(node.chain_id(), 2);
-    assert_eq!(node.hrp().expect("hrp"), "tufc");
+    let mut node =
+        RegtestNode::start_from_json(REGTEST_GENESIS_FIXTURE).expect("start verified genesis");
+    assert_eq!(node.genesis_hash(), EXPECTED_REGTEST_GENESIS_HASH);
+    assert_eq!(node.chain_id(), 3);
+    assert_eq!(node.hrp().expect("hrp"), "rufc");
     assert_eq!(
         node.address_network().expect("network"),
-        ufc_wallet::address::AddressNetwork::Testnet
+        ufc_wallet::address::AddressNetwork::Regtest
     );
 
     let network = Network::from_chain_id(node.chain_id()).expect("network from chain_id");
-    assert_eq!(network, Network::Testnet);
+    assert_eq!(network, Network::Regtest);
     wallet.set_network(network);
     let sender = wallet.accounts[0].address.clone();
     let recipient = wallet.accounts[1].address.clone();
-    assert!(sender.starts_with("tufc1"));
-    assert!(recipient.starts_with("tufc1"));
+    assert!(sender.starts_with("rufc1"));
+    assert!(recipient.starts_with("rufc1"));
 
     let events = node.drain_events();
     assert!(matches!(
         events.first(),
-        Some(NodeEvent::Started { chain_id: 2, genesis_hash }) if *genesis_hash == EXPECTED_GENESIS_HASH
+        Some(NodeEvent::Started { chain_id: 3, genesis_hash })
+            if *genesis_hash == EXPECTED_REGTEST_GENESIS_HASH
     ));
 
     node.fund_dev_account(&wallet.accounts[0].pubkey, DEV_FUND_AMOUNT)
@@ -147,8 +149,8 @@ fn embedded_regtest_full_wallet_to_receipt_cycle() {
 
     let status: NodeStatus = node.status();
     assert!(status.running);
-    assert_eq!(status.chain_id, 2);
-    assert_eq!(status.genesis_hash, EXPECTED_GENESIS_HASH);
+    assert_eq!(status.chain_id, 3);
+    assert_eq!(status.genesis_hash, EXPECTED_REGTEST_GENESIS_HASH);
     assert_eq!(status.txs, 1);
     assert_eq!(status.blocks, 2, "dev allocation block + transfer block");
 
@@ -177,7 +179,7 @@ fn launcher_node_dashboard_wires_wallet_to_receipt_and_honest_unavailable() {
 
     let network = app
         .node
-        .start_from_json(GENESIS_FIXTURE)
+        .start_from_json(REGTEST_GENESIS_FIXTURE)
         .expect("start node from verified genesis");
     app.set_screen(Screen::NodeDashboard);
     app.wallet.set_network(network);
@@ -185,9 +187,10 @@ fn launcher_node_dashboard_wires_wallet_to_receipt_and_honest_unavailable() {
     assert!(app.node.is_running());
     assert_eq!(
         app.node.status().expect("status").genesis_hash,
-        EXPECTED_GENESIS_HASH
+        EXPECTED_REGTEST_GENESIS_HASH
     );
-    assert_eq!(app.node.network(), Some(Network::Testnet));
+    assert_eq!(network, Network::Regtest);
+    assert_eq!(app.node.network(), Some(Network::Regtest));
     assert_eq!(NODE_FOCUS.len(), 3);
 
     let ctx = Context::default();
@@ -280,18 +283,24 @@ fn launcher_node_dashboard_wires_wallet_to_receipt_and_honest_unavailable() {
 
 #[test]
 fn bad_genesis_and_chain_mismatch_are_typed_errors() {
-    let bad = GENESIS_FIXTURE.replace("600000000", "600000001");
+    let bad = REGTEST_GENESIS_FIXTURE.replace("600000000", "600000001");
     assert!(matches!(
         RegtestNode::start_from_json(&bad),
         Err(RegtestNodeError::Genesis(
             ufc_node::error::Error::GenesisHashMismatch { .. }
         ))
     ));
+    assert!(matches!(
+        RegtestNode::start_from_json(include_str!("../../../config/genesis.json")),
+        Err(RegtestNodeError::Genesis(
+            ufc_node::error::Error::GenesisHashMismatch { .. }
+        ))
+    ));
 
-    let mut node = RegtestNode::start_from_json(GENESIS_FIXTURE).expect("valid genesis");
+    let mut node = RegtestNode::start_from_json(REGTEST_GENESIS_FIXTURE).expect("valid genesis");
     let mut app = LauncherApp::new(Settings::default());
     app.node
-        .start_from_json(GENESIS_FIXTURE)
+        .start_from_json(REGTEST_GENESIS_FIXTURE)
         .expect("start app node");
     assert!(matches!(
         app.node.lookup("not-hex"),
@@ -301,7 +310,7 @@ fn bad_genesis_and_chain_mismatch_are_typed_errors() {
         app.node.submit_signed(&ufc_ui::tx_builder::SignedTx {
             tx: ufc_core::serialize::Transaction {
                 format_version: ufc_core::serialize::FORMAT_VERSION,
-                chain_id: 3,
+                chain_id: 2,
                 tx_type: ufc_core::serialize::TX_TYPE_TRANSFER,
                 sender_pubkey: vec![0x02; 33],
                 nonce: 0,
@@ -317,9 +326,44 @@ fn bad_genesis_and_chain_mismatch_are_typed_errors() {
             txid_hex: String::new(),
         }),
         Err(NodeUiError::Node(RegtestNodeError::ChainMismatch {
-            expected: 2,
-            got: 3
+            expected: 3,
+            got: 2
         }))
     ));
     node.stop();
+}
+
+#[test]
+fn embedded_node_start_keeps_default_regtest_network() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/genesis.regtest.json"
+    );
+    std::env::set_var("UFC_REGTEST_GENESIS_PATH", path);
+
+    let mut app = LauncherApp::new(Settings::default());
+    assert_eq!(app.wallet.network, Network::Regtest);
+    assert_eq!(app.wallet.network.hrp(), "rufc");
+    assert_eq!(app.tx_builder.network, Network::Regtest);
+
+    let network = app
+        .node
+        .start()
+        .expect("start embedded regtest from fixture");
+    assert_eq!(network, Network::Regtest);
+    assert_eq!(app.node.network(), Some(Network::Regtest));
+    assert_eq!(
+        app.node.status().expect("status").genesis_hash,
+        EXPECTED_REGTEST_GENESIS_HASH
+    );
+    assert_eq!(app.node.status().expect("status").chain_id, 3);
+    assert_eq!(app.wallet.network.hrp(), "rufc");
+    assert_eq!(
+        app.wallet.network, network,
+        "дефолт клиента rufc1 не переключается молча на Testnet"
+    );
+    assert_eq!(app.tx_builder.network, network);
+
+    app.node.stop();
+    std::env::remove_var("UFC_REGTEST_GENESIS_PATH");
 }

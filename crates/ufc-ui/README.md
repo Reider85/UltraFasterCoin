@@ -131,10 +131,14 @@ cargo run -p ufc-ui --bin ufc-launcher
 Экран Node Dashboard подключает `ufc-node` как библиотеку (ARCHITECT §9.1,
 `cargo tree` без циклов и без `ufc-api`): single-validator регтест работает
 in-process, без сети и DAG (Stage 2/3). При старте сверяется
-`EXPECTED_GENESIS_HASH` (`UFC_GENESIS_PATH` или `config/genesis.json`,
-инв. #10); `chain_id` из генезиса (в fixture P0-05 — `2`, HRP `tufc1`)
-синхронизирует сеть кошелька и tx-builder, несовпадение даёт типизированную
-ошибку. Для подписи транзакций клиентским HD-аккаунтом применяется явная
+`EXPECTED_REGTEST_GENESIS_HASH` (`UFC_REGTEST_GENESIS_PATH` или
+`config/genesis.regtest.json`, `chain_id = 3`, HRP `rufc1`, инв. #10);
+отдельный regtest-fixture не подменяет testnet-генезис P0-05
+(`config/genesis.json`, `EXPECTED_GENESIS_HASH`, `chain_id = 2`, `tufc1`),
+поэтому дефолт клиента `Network::Regtest` (`rufc1`, P1-11) совпадает с
+встроенной нодой без молчаливого переключения на Testnet. `chain_id` из
+генезиса синхронизирует сеть кошелька и tx-builder, несовпадение даёт
+типизированную ошибку. Для подписи транзакций клиентским HD-аккаунтом применяется явная
 `dev`-аллокация регтеста отдельным блоком (`DEV_FUND_AMOUNT`, не эмиссия сети,
 `TODO(ADR-0019 amendment)`), при этом балансы, receipt'ы и история берутся
 только из реального state ноды. События ноды публикуются типизированным

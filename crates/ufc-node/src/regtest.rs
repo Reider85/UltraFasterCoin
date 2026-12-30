@@ -1,7 +1,8 @@
 //! Embedded single-validator регтест-узел как библиотека (P1-13, UFC-180).
 //!
-//! Собирает `RegtestExecutor` поверх проверенного генезиса P0-05
-//! (`EXPECTED_GENESIS_HASH`) и предоставляет UI in-process источник данных:
+//! Собирает `RegtestExecutor` поверх проверенного regtest-генезиса
+//! (`config/genesis.regtest.json`, `chain_id = 3`, `EXPECTED_REGTEST_GENESIS_HASH`)
+//! и предоставляет UI in-process источник данных:
 //! статус, receipt'ы, балансы и историю по адресу. Никакой сети и DAG до
 //! Stage 2; персистентности нет (RocksDB — Stage 4), при остановке состояние
 //! теряется — UI показывает это явным предупреждением (инвариант #29).
@@ -25,7 +26,7 @@ use ufc_wallet::address::{decode_address, encode_address, AddressNetwork};
 
 use crate::error::Error;
 use crate::executor::{ExecutorError, RegtestExecutor};
-use crate::genesis::{hash_of, verify_genesis, verify_startup_genesis};
+use crate::genesis::{hash_of, verify_regtest_genesis, verify_startup_regtest_genesis};
 
 /// Сумма локальной dev-аллокации регтеста (базисные единицы).
 /// `TODO(ADR-0019 amendment)`: параметр не зафиксирован ADR, константа для
@@ -71,7 +72,7 @@ pub enum RegtestNodeError {
 /// Структурированное событие регтест-ноды (EventBus / tracing).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NodeEvent {
-    /// Нода запущена после успешной сверки `EXPECTED_GENESIS_HASH`.
+    /// Нода запущена после успешной сверки `EXPECTED_REGTEST_GENESIS_HASH`.
     Started {
         /// `chain_id` из генезиса.
         chain_id: u16,
@@ -151,16 +152,16 @@ impl std::fmt::Debug for RegtestNode {
 }
 
 impl RegtestNode {
-    /// Запуск из `UFC_GENESIS_PATH` / `config/genesis.json` со сверкой
-    /// `EXPECTED_GENESIS_HASH` (инвариант #10).
+    /// Запуск из `UFC_REGTEST_GENESIS_PATH` / `config/genesis.regtest.json`
+    /// со сверкой `EXPECTED_REGTEST_GENESIS_HASH` (инвариант #10).
     pub fn start() -> Result<Self, RegtestNodeError> {
-        let genesis = verify_startup_genesis()?;
+        let genesis = verify_startup_regtest_genesis()?;
         Self::from_verified_genesis(genesis)
     }
 
-    /// Запуск из строки JSON генезиса (для тестов и встроенного профиля).
+    /// Запуск из строки JSON regtest-генезиса (для тестов и встроенного профиля).
     pub fn start_from_json(json: &str) -> Result<Self, RegtestNodeError> {
-        let genesis = verify_genesis(json)?;
+        let genesis = verify_regtest_genesis(json)?;
         Self::from_verified_genesis(genesis)
     }
 

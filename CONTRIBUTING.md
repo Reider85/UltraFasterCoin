@@ -60,7 +60,7 @@ cargo test --all
 
 Notes:
 
-- The node verifies `EXPECTED_GENESIS_HASH` at startup and reads `config/genesis.json` — run binaries from the repository root, or set `UFC_GENESIS_PATH`.
+- The node verifies `EXPECTED_GENESIS_HASH` at startup and reads `config/genesis.json` — run binaries from the repository root, or set `UFC_GENESIS_PATH`. The embedded launcher uses `config/genesis.regtest.json` (`chain_id = 3`, `rufc1`) with `EXPECTED_REGTEST_GENESIS_HASH` and `UFC_REGTEST_GENESIS_PATH`.
 - `deny.toml` exists for `cargo-deny`, but it is **not yet wired into CI**; do not assume it ran.
 
 ---
@@ -167,7 +167,7 @@ The future chain must be byte-identical across all nodes. Every new function on 
 1. **No `SystemTime::now()` / `Instant::now()`** in encoding, validation, or consensus logic. Time enters only through explicit injected edges; wall clock at load/config edges must be documented as non-consensus.
 2. **No `thread_rng()` / `OsRng`** in hot paths. `OsRng` is allowed only for one-time key generation.
 3. **Key encoding is pure:** canonical binary encoding from `ufc_core::serialize` only — sorted iteration stays deterministic; lexicographic order must not depend on `HashMap` order or arrival time.
-4. **Genesis is fixed:** `EXPECTED_GENESIS_HASH` is hardcoded in `ufc-core/src/lib.rs` and verified at startup. Anything that changes it is a hard fork — needs an ADR and a deliberate decision.
+4. **Genesis is fixed:** `EXPECTED_GENESIS_HASH` (testnet fixture) and `EXPECTED_REGTEST_GENESIS_HASH` (embedded regtest fixture) are hardcoded in `ufc-core/src/lib.rs` and verified at startup. Anything that changes either is a hard fork — needs an ADR and a deliberate decision.
 5. **Reproducibility:** round-trip and codec tests must pass identically across runs and platforms.
 
 Violations of these rules are review-blocking.

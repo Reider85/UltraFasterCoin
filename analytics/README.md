@@ -66,7 +66,7 @@ The demo GIF at [`../asset/demo.gif`](../asset/demo.gif) is rendered from the re
 
 **`ufc-launcher` (0–16 s)** — egui desktop client:
 
-1. **Node Dashboard** starts the embedded single-validator regtest node, verifying `EXPECTED_GENESIS_HASH`; the selected wallet account is funded by the regtest dev allocation.
+1. **Node Dashboard** starts the embedded single-validator regtest node (`chain_id = 3`, `rufc1`), verifying `EXPECTED_REGTEST_GENESIS_HASH`; the selected wallet account is funded by the regtest dev allocation.
 2. **Wallet** shows real derived accounts (`m/44'/1234'/0'/0/{i}`), bech32 addresses and the live regtest balance, with honest `unavailable` markers for network-dependent history where appropriate.
 3. **New transaction** builds an offline `Transfer` to a second derived account, signs canonical bytes with the unlocked agent keystore and verifies the signature; the real txid and canonical hex are shown.
 4. **Node Dashboard** submits the signed transaction in-process: `Receipt { status: success, gas_used, logs }`, tx history and updated balance (`1 000 000 → 999 750`) come from the real executor state.
@@ -105,7 +105,7 @@ Stage-by-stage task status is authoritative in [`BACKLOG.md`](BACKLOG.md); the p
 
 - **Workspace boundaries** (`ARCHITECT.md` §9.1): `ufc-core` has zero I/O; `ufc-vm-wasm` depends only on `ufc-core`; `ufc-node` uses core/net/storage/wallet/vm-wasm and does not depend on `ufc-api`; `ufc-ui` sits on top of core/node/wallet.
 - **Canonical serialization**: `ufc_core::serialize` defines canonical binary encoding for transactions, genesis, receipts and messages. Golden vectors in `crates/ufc-core/tests/golden/` pin the bytes; proptests cover roundtrip and canonicality.
-- **Deterministic genesis**: `config/genesis.json` plus `EXPECTED_GENESIS_HASH`; every node verifies the hash at startup and fails closed on mismatch.
+- **Deterministic genesis**: `config/genesis.json` plus `EXPECTED_GENESIS_HASH` (testnet fixture) and `config/genesis.regtest.json` plus `EXPECTED_REGTEST_GENESIS_HASH` (embedded regtest profile); every node verifies the matching hash at startup and fails closed on mismatch.
 - **Wallet**: secp256k1 signatures over canonical bytes, BIP-39 mnemonics, BIP-44 paths `m/44'/1234'/0'/0/{i}`, bech32 addresses `ufc1` / `tufc1` / `rufc1`, AES-256-GCM keystore with PBKDF2 (≥210k iterations), and a compile-time key split preventing operator keys from being passed to agent APIs.
 - **Replay protection**: `chain_id` (mainnet 1, testnet 2, regtest 3) and monotonic nonces; replay conditions are tested.
 - **Typed errors, EventBus skeleton, `tracing` logging**, no `println!` in production code; lint gates treat `unwrap`/`expect`/prints as errors under `-D warnings`.
@@ -271,7 +271,7 @@ cargo test --all
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 ```
 
-Run the desktop launcher (from the repository root so `config/genesis.json` is found; otherwise set `UFC_GENESIS_PATH`):
+Run the desktop launcher (from the repository root so `config/genesis.regtest.json` is found; otherwise set `UFC_REGTEST_GENESIS_PATH`):
 
 ```bash
 cargo run -p ufc-ui --bin ufc-launcher
@@ -300,7 +300,7 @@ cargo test -p ufc-node --test genesis
 cargo test -p ufc-ui --test wcag_contrast
 ```
 
-Useful environment variables: `UFC_GENESIS_PATH` (genesis file path), `UFC_LAUNCHER_CONFIG` (launcher TOML config), `UFC_WALLET_KEYSTORE` (agent keystore path), `UFC_SCREENSHOT_DIR` (launcher headless PNG dump), `RUST_LOG` / `UFC_LOG_FORMAT=json` (node tracing).
+Useful environment variables: `UFC_GENESIS_PATH` (standalone node genesis path), `UFC_REGTEST_GENESIS_PATH` (embedded regtest genesis path), `UFC_LAUNCHER_CONFIG` (launcher TOML config), `UFC_WALLET_KEYSTORE` (agent keystore path), `UFC_SCREENSHOT_DIR` (launcher headless PNG dump), `RUST_LOG` / `UFC_LOG_FORMAT=json` (node tracing).
 
 ## Testing, CI and fuzzing
 

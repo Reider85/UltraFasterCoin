@@ -1,0 +1,9 @@
+{
+  "chain_id": 3,
+  "allocations": [
+    { "address": "rufc1alice", "amount": 600000000 },
+    { "address": "rufc1bob", "amount": 400000000 }
+  ],
+  "pre_mint_cap": 1000000000,
+  "tail_emission_bps": 60
+}

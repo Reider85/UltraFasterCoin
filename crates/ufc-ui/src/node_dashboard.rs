@@ -1,7 +1,7 @@
 //! Embedded regtest-режим клиента (P1-13, UFC-180; ARCHITECT §9.1, ADR-0013).
 //!
 //! `ufc-node` подключается как библиотека: single-validator регтест работает
-//! in-process, сверяя `EXPECTED_GENESIS_HASH` при старте. Дашборд показывает
+//! in-process, сверяя `EXPECTED_REGTEST_GENESIS_HASH` при старте. Дашборд показывает
 //! реальные статус, receipt'ы, балансы и историю из state ноды; DAG-раунды,
 //! сертификаты и комитет честно помечены `unavailable` (Stage 2/3, инв. #29).
 //! События приходят из типизированного EventBus / tracing, без парсинга stdout.
@@ -126,9 +126,9 @@ impl NodePanel {
         }
     }
 
-    /// Запуск из `UFC_GENESIS_PATH` / `config/genesis.json` со сверкой
-    /// `EXPECTED_GENESIS_HASH`. Возвращает сеть, на которую нужно переключить
-    /// кошелёк и tx-builder для совпадения `chain_id` и HRP.
+    /// Запуск из `UFC_REGTEST_GENESIS_PATH` / `config/genesis.regtest.json`
+    /// со сверкой `EXPECTED_REGTEST_GENESIS_HASH`. Возвращает сеть, на которую
+    /// нужно переключить кошелёк и tx-builder для совпадения `chain_id` и HRP.
     pub fn start(&mut self) -> Result<Network, NodeUiError> {
         let node = RegtestNode::start()?;
         self.attach(node)

@@ -50,7 +50,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test --all
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 
-# desktop launcher (run from repo root so config/genesis.json is found)
+# desktop launcher (run from repo root so config/genesis.regtest.json is found)
 cargo run -p ufc-ui --bin ufc-launcher
 
 # web-SPA explorer (Vite + SolidJS)
@@ -61,7 +61,7 @@ npm test
 npm run dev
 ```
 
-The node verifies `EXPECTED_GENESIS_HASH` at startup; run from the repository root or set `UFC_GENESIS_PATH`. No public endpoint exists yet: the launcher embeds a single-validator regtest node and the explorer has no backend.
+The node verifies its genesis hash at startup (`EXPECTED_GENESIS_HASH` for `config/genesis.json`, `EXPECTED_REGTEST_GENESIS_HASH` for the embedded launcher's `config/genesis.regtest.json`); run from the repository root or set `UFC_GENESIS_PATH` / `UFC_REGTEST_GENESIS_PATH`. No public endpoint exists yet: the launcher embeds a single-validator `rufc1` regtest node (`chain_id = 3`) and the explorer has no backend.
 
 ## Repository map
 
