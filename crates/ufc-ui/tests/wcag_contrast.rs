@@ -245,3 +245,57 @@ fn token_pairs_meet_wcag_aa() {
         }
     }
 }
+
+/// Таблица отчёта `docs/wcag-contrast.md` должна совпадать с фактическими
+/// значениями из `design/tokens.toml` и набором пар из `PAIRS` (P1-15, BF-14).
+#[test]
+fn contrast_report_matches_tokens() {
+    let report_path = concat!(env!("CARGO_MANIFEST_DIR"), "/docs/wcag-contrast.md");
+    let report = fs::read_to_string(report_path).expect("wcag-contrast.md must be readable");
+    let rows: Vec<&str> = report
+        .lines()
+        .filter(|line| line.starts_with("| ") && line.contains(" | PASS |"))
+        .collect();
+    assert_eq!(
+        rows.len(),
+        PAIRS.len(),
+        "отчёт должен содержать все {} пар из PAIRS",
+        PAIRS.len()
+    );
+
+    let tokens = tokens();
+    for (pair, row) in PAIRS.iter().zip(rows) {
+        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+        let expected_pair = format!("{} / {}", pair.fg, pair.bg);
+        assert_eq!(
+            cells[1], expected_pair,
+            "порядок пар в отчёте должен совпадать с PAIRS"
+        );
+        assert_eq!(
+            cells[2],
+            format!("{:.1}", pair.min),
+            "порог для `{expected_pair}`"
+        );
+
+        for (theme, colors, cell) in [
+            ("dark", &tokens.color.dark, cells[3]),
+            ("light", &tokens.color.light, cells[4]),
+        ] {
+            let fg = colors
+                .get(pair.fg)
+                .unwrap_or_else(|| panic!("{theme}: нет токена `{}`", pair.fg));
+            let bg = colors
+                .get(pair.bg)
+                .unwrap_or_else(|| panic!("{theme}: нет токена `{}`", pair.bg));
+            let ratio = contrast(fg, bg);
+            let reported: f64 = cell.parse().unwrap_or_else(|_| {
+                panic!("{theme}: `{expected_pair}` — нечисловое значение `{cell}`")
+            });
+            assert!(
+                (reported - ratio).abs() < 0.005,
+                "{theme}: {expected_pair} в отчёте {reported:.2}:1, фактически {ratio:.2}:1"
+            );
+        }
+        assert_eq!(cells[5], "PASS", "статус `{expected_pair}`");
+    }
+}

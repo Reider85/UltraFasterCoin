@@ -33,7 +33,7 @@
 | P1-12 UI tx-builder | UFC-179 | ✅ OK | тесты в `tx_builder.rs`, а не `launcher_ui.rs` (косметика) |
 | P1-13 UI embedded regtest | UFC-180 | ✅ OK* | embedded-нода работает с chain_id=2 (tufc1), а Stage-1 дефолт — rufc1; несогласованность с P1-11 |
 | P1-14 UI tx-inspector | UFC-181 | ✅ OK | золотой паритет Rust↔TS реальный; мёртвая ветка fallback |
-| P1-15 UI UX/a11y/i18n | UFC-182 | ⚠️ PARTIAL | **BF-14**: `docs/wcag-contrast.md` отсутствует; **BF-13**: web-скриншот-гейт без linux-хэшей не сравнивает пиксели в CI |
+| P1-15 UI UX/a11y/i18n | UFC-182 | ⚠️ PARTIAL | **BF-14** закрыт (`crates/ufc-ui/docs/wcag-contrast.md` на месте, 29 пар × 2 темы, сверяется тестом); **BF-13**: web-скриншот-гейт без linux-хэшей не сравнивает пиксели в CI |
 | P1-99 DoD-валидация | — | — | собственный аудит репо зафиксировал 2 FAIL (ADR-0014, счётчики) — оба остаются открытыми |
 
 Соблюдено по всем промптам: нет `serde_json` в consensus-пути, нет `println!`,
@@ -237,12 +237,18 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   screenshots`), закоммитить блок `platforms.linux` с SHA-256. Заодно оставить
   win32 как secondary или убрать (одна каноническая платформа — проще).
 
-### BF-14 — `docs/wcag-contrast.md` отсутствует, но на него ссылаются
-- **Файлы:** `crates/ufc-ui/README.md:58`, `:181`
+### BF-14 — `docs/wcag-contrast.md` отсутствует, но на него ссылаются ✅ FIXED
+- **Файлы:** `crates/ufc-ui/README.md:58`, `:181` (относительные ссылки на
+  `crates/ufc-ui/docs/wcag-contrast.md` корректны)
 - **Промпт:** P1-15, треб. 3 («контраст-гейт… отчёт в PR»)
-- **Фикс:** создать `docs/wcag-contrast.md` с таблицей фактических значений
-  контраста 29 пар из `crates/ufc-ui/tests/wcag_contrast.rs` (две темы), либо
-  заменить ссылки на тест `tests/wcag_contrast.rs`.
+- **Факт:** аудит проведён на базе `d34a21a` (2026-12-27), но отчёт был создан
+  ещё в `2884412` и обновлён в `6ccdcba`: `crates/ufc-ui/docs/wcag-contrast.md`
+  содержит все 29 пар × 2 темы со значениями из `design/tokens.toml`; ссылки в
+  `CHANGELOG.md` и `analytics/BACKLOG.md` указывают на тот же путь.
+- **Фикс:** добавлен тест `contrast_report_matches_tokens` в
+  `crates/ufc-ui/tests/wcag_contrast.rs` — сверяет строки отчёта с вычисленным
+  контрастом и порогами из `PAIRS`, поэтому расхождение отчёта с токенами
+  ломает CI (`UI gates` + `cargo test --all`) и не может попасть в PR незамеченным.
 
 ### BF-15 — Счётчики BACKLOG неверны
 - **Файл:** `analytics/BACKLOG.md:43,60` («61 DONE», фактически 62), `:699`
@@ -386,7 +392,7 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
    легитимно (BF-02 добавляет reject-путь — golden на новые ошибки).
 2. **Детерминизм VM:** BF-08 (сначала fixture-тест на SIMD, потом решение),
    BF-07 (решение + golden), BF-10, BF-17, BF-19.
-3. **UI/честность:** BF-06, BF-13, BF-14, BF-12, BF-31.
+3. **UI/честность:** BF-06, BF-13, BF-12, BF-31 (BF-14 закрыт).
 4. **Docs/процесс:** BF-09, BF-11(частично docs), BF-15, BF-16, BF-22, BF-23,
    BF-25, BF-28, BF-29, BF-30.
 5. **Cosmetic:** BF-20, BF-21, BF-24, BF-26, BF-27, BF-32.

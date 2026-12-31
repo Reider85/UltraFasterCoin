@@ -787,7 +787,8 @@ web и подключение к `ufc-api` — Stage 5 (UFC-097), UFC-095..098 �
 расширен токеном `surface-muted` (обе темы; codegen `src/tokens.rs` +
 `web/tokens.css`, golden `token_names.json`), `tests/wcag_contrast.rs` дополнен
 6 новыми парами с отчётом в `crates/ufc-ui/docs/wcag-contrast.md` (минимум
-4.62:1). Единые компоненты состояний `src/state_view.rs` и web
+4.62:1); тест `contrast_report_matches_tokens` сверяет таблицу отчёта с
+`tokens.toml` в CI (BF-14). Единые компоненты состояний `src/state_view.rs` и web
 `components/StateView.tsx` (`loading` только у реальных операций, `error`
 типизированная с retry для конфига/старта regtest, `empty`, `unavailable`);
 добавлен `common.empty` в i18n en/ru/zh с полным паритетом, расширенный
