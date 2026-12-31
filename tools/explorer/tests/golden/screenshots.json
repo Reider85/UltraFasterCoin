@@ -1,11 +1,22 @@
 {
   "version": 1,
+  "canonical_os": "linux",
+  "runner_image": "ubuntu-26.04",
+  "algorithm": "sha256-png",
+  "width": 1280,
+  "height": 900,
   "platforms": {
     "win32": {
       "tx-inspect-dark.png": "d5dc2491de03d6a23d57223f8c7d95691a14eb6647536362b065424511258721",
       "tx-inspect-result-dark.png": "60e9909cb3ace50137ae0a854b39ffd7e59a3225460aca7088fbfca760b4b482",
       "tx-inspect-light.png": "b27376ce3cdae5bbba53ab66bc5c8571a0022d0c5ce136801ba4473dc23eb43b",
       "tx-inspect-result-light.png": "7a633e02b406e7708290d479aa546f34009846628a22b42f1ccd2b2f6116a7a5"
+    },
+    "linux": {
+      "tx-inspect-dark.png": "e693156400a5a9783671212ed5d227483ea3fa7261a36efb1c10a60ba45cf104",
+      "tx-inspect-result-dark.png": "2abfa29d1dc7afb01674e1dc5a8136e35bcfe92ad19c648a4304a43b3e57e12a",
+      "tx-inspect-light.png": "5cc2e3dd82c26b474d97d523d2798fabc8413f8219eb564bd92be3c5a966b375",
+      "tx-inspect-result-light.png": "2d98d831bc7b7ae8baf7ff043813f542bea9b6cd97875a34dde2217b04e97b9f"
     }
   }
 }
