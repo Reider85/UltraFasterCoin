@@ -100,8 +100,6 @@ jobs:
 
       - name: web screenshot regression (/tx/inspect, both themes)
         working-directory: tools/explorer
-        env:
-          UFC_WEB_GOLDEN: '1'
         run: npm run screenshots
 
       - name: Upload web screenshots

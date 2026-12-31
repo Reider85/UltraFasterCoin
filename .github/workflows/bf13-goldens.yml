@@ -1,0 +1,49 @@
+name: BF-13 linux golden bootstrap
+on:
+  workflow_dispatch:
+jobs:
+  bootstrap:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/explorer/package-lock.json
+
+      - name: Install dependencies
+        working-directory: tools/explorer
+        run: npm ci
+
+      - name: Build web-SPA
+        working-directory: tools/explorer
+        run: npm run build
+
+      - name: Install headless Chromium
+        working-directory: tools/explorer
+        run: npx playwright install --with-deps chromium
+
+      - name: Generate linux golden screenshots
+        working-directory: tools/explorer
+        env:
+          UFC_WEB_GOLDEN: '1'
+          UPDATE_WEB_SCREENSHOTS: '1'
+        run: npm run screenshots
+
+      - name: Verify strict golden gate twice
+        working-directory: tools/explorer
+        env:
+          UFC_WEB_GOLDEN: '1'
+        run: |
+          npm run screenshots
+          npm run screenshots
+
+      - name: Upload linux golden manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: bf13-linux-golden
+          path: tools/explorer/tests/golden/screenshots.json
