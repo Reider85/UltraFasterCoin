@@ -11,8 +11,8 @@
 //! Форматы ниже зафиксированы в коде (Ethereum-подобные для ecrecover/modexp) и
 //! требуют ревью; изменение формата — consensus-изменение (UFIP).
 //!
-//! TODO(ADR-0014 amendment): таблица gas-весов прекомпайлов в ADR-0014
-//! отсутствует — веса ниже provisional. Фактическое списание gas — P1-05.
+//! Таблица gas-весов прекомпайлов зафиксирована в ADR-0014 Amendment 1;
+//! фактическое списание gas реализовано в P1-05 (`gas.rs`).
 
 use blst::min_pk::{AggregatePublicKey, AggregateSignature, PublicKey, Signature};
 use num_bigint::BigUint;
@@ -65,8 +65,8 @@ pub const MODEXP_HEADER_LEN: usize = 96;
 pub const MAX_BLS_AGGREGATE_ITEMS: usize = 256;
 /// TODO(ADR-0015 amendment): максимум длины каждого операнда modexp.
 pub const MAX_MODEXP_LEN: usize = 1024;
-/// TODO(ADR-0014 amendment): provisional gas-веса прекомпайлов, порядок —
-/// [`PRECOMPILE_IDS`]. P1-05 подключит таблицу к списанию gas.
+/// Normative gas-веса прекомпайлов (ADR-0014 Amendment 1), порядок —
+/// [`PRECOMPILE_IDS`]; списание реализовано в P1-05 (`gas.rs`).
 pub const PRECOMPILE_GAS_WEIGHTS: [u64; 6] = [3_000, 60, 30, 30, 1_500, 1_000];
 
 /// Половина порядка группы secp256k1 (`n/2`), big-endian: EIP-2 low-s.

@@ -44,9 +44,9 @@ i32` (возвращает число записанных байт; ошибк�
 
 TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 (`MAX_BLS_AGGREGATE_ITEMS=256`, `MAX_MODEXP_LEN=1024`) и подрежимы BLS не
-зафиксированы в ADR — требуют ревью. TODO(ADR-0014 amendment): gas-веса
-`[3000, 60, 30, 30, 1500, 1000]` provisional; списание реализовано в P1-05
-(UFC-030) через `gas.rs`.
+зафиксированы в ADR — требуют ревью. Gas-веса `[3000, 60, 30, 30, 1500, 1000]`
+зафиксированы в ADR-0014 Amendment 1; списание реализовано в P1-05 (UFC-030)
+через `gas.rs`.
 
 ## Детерминизм
 
@@ -61,10 +61,11 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
   sign-extension, bulk-memory, extended-const) детерминированы и покрыты
   differential-корпусом.
 - `consume_fuel(true)` (P1-05/UFC-030): инструкции считаются fuel-счётчиком
-  wasmi; веса host-функций списываются до операции; `gas_left` возвращает
-  реальный остаток; `gas_used` — детерминированная функция от `(code, input,
-  state)`. Источник лимита — `ExecutionParams.gas_limit` (блок остаётся
-  placeholder до P1-09). OutOfGas → полный revert кадра; при любом другом
+  `wasmi 2.0.6` (ADR-0014 Amendment 1, `FUEL_PER_GAS = 1`); веса host-функций
+  списываются до операции; `gas_left` возвращает реальный остаток; `gas_used` —
+  детерминированная функция от `(code, input, state)`. Источник лимита —
+  `ExecutionParams.gas_limit`, предел блока — `BLOCK_GAS_LIMIT = 30_000_000`
+  (`ufc-core/economics.rs`, P1-09). OutOfGas → полный revert кадра; при любом другом
   провале кадра `Executor::execute_with_failure` отдаёт фактический расход
    через `VmFailure.gas_used` (BF-11), а `execute` сохраняет прежний
    `Result<ExecutionOutcome, VmError>`.
@@ -79,7 +80,7 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
 | `staticcall` read-only, `delegatecall` storage caller-а | P1-03, реализовано |
 | Revert с откатом storage/логов | P1-03, реализовано |
 | Precompiles (ecrecover, sha256, keccak, blake3, bls_aggregate, modexp) | P1-04 (UFC-029), реализовано; доступны через `precompile_call` |
-| Gas metering / host weights / OutOfGas revert | P1-05 (UFC-030), реализовано; веса provisional |
+| Gas metering / host weights / OutOfGas revert | P1-05 (UFC-030), реализовано; веса normative (ADR-0014 Amendment 1) |
 | Лимиты 24KB/1MB/1024, reentrancy guard | P1-06 (UFC-031), реализовано: `CodeTooLarge` / `StorageLimitExceeded` / `DepthLimitExceeded`, EIP-150-стиль (gas-limited) |
 | JSON ABI / WIT | P1-07 (UFC-032), реализовано: `src/json_abi.rs`, `src/wit.rs`, канонический кодек `ufc_core::abi_codec`; golden `tests/golden/abi.json`, `tests/golden/abi.wit` (WIT — частичная генерация) |
 
@@ -92,11 +93,11 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
   `tests/golden/vm_limits.json`. Учёт storage — по байтам кадра; полный
   per-contract учёт появится со Stage 4 (RocksDB).
 - `BLOCK_GAS_LIMIT` = 30_000_000 в `ufc-core/economics.rs` — TODO(ADR-0019
-  amendment), provisional (1 fuel = 1 gas, ADR-0014); инвариант #12 в контуре,
-  `block_context` отдаёт реальный предел; P1-05 метрит от
-  `ExecutionParams.gas_limit`.
+  amendment), provisional; инвариант #12 в контуре, `block_context` отдаёт
+  реальный предел; P1-05 метрит от `ExecutionParams.gas_limit`.
 - `FUEL_PER_GAS` = 1 и веса host-функций (`gas_weights.rs`, версия 1) —
-  TODO(ADR-0014 amendment), provisional, защищены golden `tests/golden/gas.json`.
+  normative (ADR-0014 Amendment 1), защищены golden `tests/golden/gas.json`;
+  калибровка весов (benchmarks, UFC-169) остаётся открытой работой.
 - `ROUND_PLACEHOLDER` = 0 — TODO(ADR-0001), round — концепция DAG Stage 2+.
 - `BLS_DST` = `"UFC_BLS_VERIFY_V1_TODO_ADR0006"` — TODO(ADR-0006 amendment),
   DST в ADR-0006 не зафиксирован; до ревью не использовать в консенсусе.
@@ -104,8 +105,9 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
   `(ptr, len)` entry-функции — TODO(ADR-0007 amendment).
 - `precompile_call` (id, ptr, len, out_ptr, out_cap) и форматы прекомпайлов —
   TODO(ADR-0007/0015 amendment).
-- `MAX_BLS_AGGREGATE_ITEMS = 256`, `MAX_MODEXP_LEN = 1024`,
-  `PRECOMPILE_GAS_WEIGHTS` — TODO(ADR-0014/0015 amendment).
+- `MAX_BLS_AGGREGATE_ITEMS = 256`, `MAX_MODEXP_LEN = 1024` —
+  TODO(ADR-0015 amendment); `PRECOMPILE_GAS_WEIGHTS` — normative
+  (ADR-0014 Amendment 1).
 
 ## Тесты
 

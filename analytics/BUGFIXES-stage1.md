@@ -28,13 +28,13 @@
 | P1-07 JSON ABI | UFC-032 | ✅ OK | только протухший README (**BF-09**) |
 | P1-08 Tx + Receipts | UFC-033/034 | ❌ FAIL | **BF-02 (крит.)**: StakeWithdraw без проверки владельца — любой может вывести чужой стейк; **BF-05**: `unapply_last` не откатывает blobs/codes |
 | P1-09 Economics/Governance | UFC-035/036 | ✅ OK* | EPOCHS_PER_YEAR/MIN_RELAY_FEE захардкожены (честные TODO, но промпт требовал genesis-параметр); `consensus_version` не подключён к Block |
-| P1-10 Differential/fuzz/regtest | UFC-037 | ✅ OK* | противоречие ADR-0014 ↔ wasmi-fuel (нужен amendment); счётчики BACKLOG исправлены (BF-15); continuous fuzz не начат |
+| P1-10 Differential/fuzz/regtest | UFC-037 | ✅ OK* | противоречие ADR-0014 ↔ wasmi-fuel снято Amendment 1 (BF-16); счётчики BACKLOG исправлены (BF-15); continuous fuzz не начат |
 | P1-11 UI wallet | UFC-178 | ⚠️ PARTIAL | **BF-06**: мнемоника/пароль не затираются при уходе с экрана Wallet в середине создания |
 | P1-12 UI tx-builder | UFC-179 | ✅ OK | тесты в `tx_builder.rs`, а не `launcher_ui.rs` (косметика) |
 | P1-13 UI embedded regtest | UFC-180 | ✅ OK* | embedded-нода работает с chain_id=2 (tufc1), а Stage-1 дефолт — rufc1; несогласованность с P1-11 |
 | P1-14 UI tx-inspector | UFC-181 | ✅ OK | золотой паритет Rust↔TS реальный; мёртвая ветка fallback |
 | P1-15 UI UX/a11y/i18n | UFC-182 | ⚠️ PARTIAL | **BF-14** закрыт (`crates/ufc-ui/docs/wcag-contrast.md` на месте, 29 пар × 2 темы, сверяется тестом); **BF-13**: web-скриншот-гейт без linux-хэшей не сравнивает пиксели в CI |
-| P1-99 DoD-валидация | — | — | собственный аудит репо зафиксировал 2 FAIL (ADR-0014, счётчики); счётчики закрыты BF-15, остаётся ADR-0014 (BF-16) |
+| P1-99 DoD-валидация | — | — | собственный аудит репо зафиксировал 2 FAIL (ADR-0014, счётчики); оба закрыты: счётчики — BF-15, ADR-0014 — BF-16 |
 
 Соблюдено по всем промптам: нет `serde_json` в consensus-пути, нет `println!`,
 ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-заглушки типизированы и
@@ -263,16 +263,22 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   `42 теста в 9 файлах`, добавлена «Сверка BF-15» в `BACKLOG.md`; чек #10
   `analytics/stage1_dod_audit.md` снят из FAIL в OK.
 
-### BF-16 — Противоречие ADR-0014 ↔ wasmi-fuel (требуется amendment)
+### BF-16 — Противоречие ADR-0014 ↔ wasmi-fuel ✅ FIXED
 - **Файлы:** `docs/ADR/0014-gas-metering.md:40-42` против
   `crates/ufc-vm-wasm/src/gas.rs` (`consume_fuel(true)`, FUEL_PER_GAS=1)
 - **Промпт:** P1-00 правило «расхождение с ADR — остановись и предложи
   amendment»; P1-05; `analytics/stage1_dod_audit.md` check #6 FAIL
-- **Фикс:** ADR-0014 amendment: разрешить instruction counting через fuel
-  wasmi с `FUEL_PER_GAS` и весовой таблицей host functions как normative
-  source; попутно почистить протухшие ссылки на
-  `BLOCK_GAS_LIMIT_PLACEHOLDER = 0` в `analytics/ECONOMICS.md:89,281,816` и
-  `ECONOMICS_RUS.md` (код уже ставит 30_000_000).
+- **Фикс:** принят ADR-0014 Amendment 1 (новая секция в том же файле, без
+  переписывания решения задним числом; запись в `CHANGELOG.md` по
+  `docs/ADR/README.md:49-50`): fuel-счётчик `wasmi 2.0.6` с `FUEL_PER_GAS = 1`,
+  таблица весов host functions (`GAS_WEIGHTS_VERSION = 1`) и веса прекомпайлов
+  объявлены normative-источником инструкционных весов с оговоркой
+  consensus-стабильности (UFIP + activation epoch при смене версии wasmi или
+  весов). Обновлены комментарии `TODO(ADR-0014 amendment)` в
+  `crates/ufc-vm-wasm` и протухшие ссылки на `BLOCK_GAS_LIMIT_PLACEHOLDER = 0`
+  в `analytics/ECONOMICS.md` и `ECONOMICS_RUS.md` (код ставит
+  `BLOCK_GAS_LIMIT = 30_000_000`). Чек #6 `analytics/stage1_dod_audit.md`
+  снят из FAIL в OK; статусы `UFC-023`/`UFC-030` не меняются.
 
 ### BF-17 — Тест-гэп: OutOfGas на границе depth limit
 - **Файлы:** `crates/ufc-vm-wasm/tests/vm_limits.rs:236-250` (depth с избытком

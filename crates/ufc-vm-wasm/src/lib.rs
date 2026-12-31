@@ -40,8 +40,8 @@
 //!
 //! Precompiles (`precompiles.rs`, P1-04/UFC-029) доступны из контрактов через
 //! host-функцию `ufc.precompile_call`; их веса списываются вместе с весами
-//! host-функций (P1-05/UFC-030). Все числа — provisional константы с пометкой
-//! `TODO(ADR-0014 amendment)` и защищены golden-вектором.
+//! host-функций (P1-05/UFC-030). Числа зафиксированы в ADR-0014 Amendment 1
+//! и защищены golden-вектором.
 //!
 //! JSON ABI (`json_abi.rs`, P1-07/UFC-032): serde-схема интерфейса и частичная
 //! генерация WIT (`wit.rs`); каноническая упаковка аргументов живёт в
@@ -52,8 +52,8 @@
 //!
 //! TODO(ADR-0007 amendment): режим reentrancy (EIP-150-стиль) и учёт storage
 //! по байтам кадра зафиксированы константами `limits.rs` и требуют ревью.
-//! TODO(ADR-0014 amendment): веса и конверсия fuel↔gas
-//! provisional, требуют ревью и калибровки (benchmarks, UFC-169).
+//! Веса и конверсия fuel↔gas normative (ADR-0014 Amendment 1); калибровка
+//! относительно реальной стоимости — открытая работа (benchmarks, UFC-169).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]

@@ -1,13 +1,11 @@
 //! Версионированная таблица весов host functions (ADR-0014, P1-05/UFC-030).
 //!
-//! ADR-0014 задаёт механизм (instruction counting + host weights), но не
-//! фиксирует чисел. Значения ниже provisional; изменение веса — consensus-
-//! изменение (UFIP + activation epoch), поэтому таблица версионируется и
-//! защищена golden-вектором `tests/golden/gas.json`.
+//! ADR-0014 (Amendment 1) фиксирует механизм и веса host functions. Изменение
+//! веса — consensus-изменение (UFIP + activation epoch), поэтому таблица
+//! версионируется и защищена golden-вектором `tests/golden/gas.json`.
 //!
-//! TODO(ADR-0014 amendment): зафиксировать веса в ADR и убрать пометку
-//! provisional. TODO(ADR-0007 amendment): веса крипто-функций требуют
-//! калибровки (benchmarks, UFC-169).
+//! TODO(ADR-0007 amendment): веса крипто-функций требуют калибровки
+//! относительно реальной стоимости (benchmarks, UFC-169).
 
 /// Версия формата весов (изменение весов — consensus-изменение).
 pub const GAS_WEIGHTS_VERSION: u16 = 1;
@@ -80,7 +78,7 @@ impl HostFunction {
         }
     }
 
-    /// Provisional вес host-функции (TODO(ADR-0014 amendment)).
+    /// Normative вес host-функции (ADR-0014 Amendment 1).
     pub const fn weight(self) -> u64 {
         match self {
             Self::Secp256k1Verify => 1_000,
@@ -97,8 +95,7 @@ impl HostFunction {
     }
 }
 
-/// Базовый вес диспетчеризации `precompile_call`; к нему добавляется вес
-/// конкретного прекомпайла из `crate::precompiles::gas_weight`.
-///
-/// TODO(ADR-0014 amendment): значение provisional.
+/// Normative базовый вес диспетчеризации `precompile_call`
+/// (ADR-0014 Amendment 1); к нему добавляется вес конкретного прекомпайла
+/// из `crate::precompiles::PRECOMPILE_GAS_WEIGHTS`.
 pub const PRECOMPILE_CALL_BASE_WEIGHT: u64 = 10;

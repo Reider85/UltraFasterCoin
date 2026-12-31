@@ -85,10 +85,10 @@
 | Supply accounting | `RegtestExecutor::from_genesis` credits balances, but accounts store only a `u128` balance in "base units"; there is no aggregate supply variable, mint ledger, burn counter, or issuance state | `crates/ufc-core/src/serialize.rs` (`AccountWire`), `crates/ufc-core/src/state.rs`, `crates/ufc-node/src/executor.rs` **[CODE]** |
 | State transition | The SMT applies/unapplies generic account/storage operations. `RegtestExecutor` now applies signed transactions sequentially: transfer, create/call via VM, blob storage, and stake deposit/withdraw; it does not deduct fees | `crates/ufc-core/src/state.rs` (`State`, `StateOp`, `Block`); `crates/ufc-node/src/executor.rs` (`RegtestExecutor`) **[CODE]** |
 | Transaction schema | The outer `Transaction` envelope remains generic, but `TxPayload` now has typed bodies for transfer, create, call, blob, stake deposit, and stake withdraw, with canonical payload codecs and `check_tx_shape`. `Call` carries `gas_limit`; no payload or envelope has a fee or gas price | `crates/ufc-core/src/serialize.rs` (`Transaction`, `TX_TYPE_*`), `crates/ufc-core/src/tx_types.rs`, `crates/ufc-core/src/consensus_rules.rs` **[CODE]** |
-| VM gas metering | wasmi fuel is mapped 1:1 to gas; host-function weights exist with `GAS_WEIGHTS_VERSION = 1`; out-of-gas reverts the frame. Weights and conversion are explicitly provisional (`TODO(ADR-0014 amendment)`) | `crates/ufc-vm-wasm/src/gas.rs`, `gas_weights.rs`, `executor.rs` **[CODE]** |
-| Block gas limit | `Call` accepts `gas_limit` per execution and the executor puts `block_gas_limit` in block context, but the protocol constant is a placeholder `0` | `crates/ufc-core/src/vm_traits.rs` (`BLOCK_GAS_LIMIT_PLACEHOLDER`), `crates/ufc-node/src/executor.rs` **[CODE]** |
+| VM gas metering | `wasmi 2.0.6` fuel is mapped 1:1 to gas; host-function weights exist with `GAS_WEIGHTS_VERSION = 1`; out-of-gas reverts the frame. Weights and conversion are normative in ADR-0014 Amendment 1 (benchmark calibration still open, UFC-169) | `crates/ufc-vm-wasm/src/gas.rs`, `gas_weights.rs`, `executor.rs`; `docs/ADR/0014-gas-metering.md` **[CODE/DESIGN]** |
+| Block gas limit | `Call` accepts `gas_limit` per execution, `check_block_gas` enforces `gas_limit ≤ BLOCK_GAS_LIMIT = 30_000_000`, and the executor puts `block_gas_limit` in block context | `crates/ufc-core/src/economics.rs` (`BLOCK_GAS_LIMIT`, `check_block_gas`), `crates/ufc-core/src/vm_traits.rs`, `crates/ufc-node/src/executor.rs` **[CODE]** |
 | Receipts | `Receipt { status, gas_used, logs }` is produced for each applied regtest transaction and stored immutably by `txid` in memory. Transfer/create/blob/stake receipts report `gas_used = 0`; only `Call` uses the VM gas counter. Receipts have no fee field and are not persisted | `crates/ufc-core/src/serialize.rs`; `crates/ufc-node/src/executor.rs`; UFC-034 `DONE (P1-08)` **[CODE]** |
-| Fee market | No block gas limit, `min_relay_fee`, base-fee logic, fee deduction, burn, or validator fee credit exists. Even successful calls with nonzero `gas_used` do not move funds; UFC-035 is `TODO` | `crates/ufc-node/src/executor.rs`; `analytics/BACKLOG.md` UFC-035, UFC-106 **[CODE absence]** |
+| Fee market | No `min_relay_fee`, base-fee logic, fee deduction, burn, or validator fee credit exists (the block gas limit is enforced, but not priced). Even successful calls with nonzero `gas_used` do not move funds; full fee market is Stage 6 (UFC-106) | `crates/ufc-node/src/executor.rs`; `analytics/BACKLOG.md` UFC-035 (`DONE`), UFC-106 **[CODE absence]** |
 | Staking and slashing | A Stage 1 prototype exists: minimum 1,000 base units per deposit, debit sender, add to an aggregate per-validator SMT lock slot, immediate withdraw. It has no stake ownership mapping or withdraw authorization, no delegation, commission, epochs, rewards, slashing, 5% cap, or unbonding; full staking is Stage 6 and `UFC-103..105` are `TODO` | `crates/ufc-core/src/tx_types.rs` (`TxPayload::Stake*`, `STAKE_SLOT_KEY`, `MIN_STAKE_BASE_UNITS`); `crates/ufc-node/src/executor.rs` **[CODE/DESIGN]** |
 | Tail emission | `tail_emission_bps` is serialized and pinned by the genesis hash; nothing calculates, activates, or mints it | `crates/ufc-core/src/serialize.rs`; UFC-107 `TODO` **[CODE/DESIGN]** |
 | Governance | No `governance.rs`, no `consensus_version` type, no UFIP signaling, no activation-epoch mechanism in code | `crates/ufc-core/src/lib.rs` module list; UFC-036/108 `TODO` **[CODE absence]** |
@@ -278,11 +278,14 @@ produces a failed receipt). The code still does not:
   transaction type has a fee field;
 - debit any account for execution, even when `gas_used > 0`;
 - credit a validator or burn funds;
-- enforce a block-wide gas limit (the executor passes `BLOCK_GAS_LIMIT_PLACEHOLDER = 0`);
 - meter simple transfer/create/stake/blob operations: their prototype receipts record
   `gas_used = 0`.
 
-Gas weights are versioned (`GAS_WEIGHTS_VERSION = 1`) and provisional. ADR-0014 treats
+A block-wide limit `BLOCK_GAS_LIMIT = 30_000_000` is enforced via `check_block_gas`
+(`ufc-core/src/economics.rs`) and passed into block context, but no fee is charged for it.
+
+Gas weights are versioned (`GAS_WEIGHTS_VERSION = 1`) and normative in ADR-0014
+Amendment 1 (benchmark-based calibration remains open, UFC-169). ADR-0014 treats
 weights as consensus-affecting and any change as requiring an activation mechanism. A
 golden gas file and property tests pin current `gas_used` behavior, but not an economic
 price.
@@ -661,7 +664,7 @@ should be turned into ADR/UFIP text where they add a new constraint.
 | 3 | `fee_burned + fee_to_validator = total_fees` is exhaustively tested at the integer-unit level; burned funds are removed and never credited | ADR-0019 invariant and no-fake-data principle |
 | 4 | Reward distribution sums exactly to the epoch emission plus fee pool; rounding remainder has a defined owner; no reward can be claimed twice | Needed for deterministic consensus and a bounded security budget |
 | 5 | Tail emission activates only on a specified condition and boundary, never retroactively; an epoch with inactive formula mints zero | Tail activation is stage/formula-gated in ROADMAP/UFC-107, not automatic code |
-| 6 | Every execution reports `gas_used ≤ gas_limit` and `gas_used ≤ block gas limit`; gas weight version is part of consensus rules | Invariant 12, ADR-0014; current block limit is a placeholder |
+| 6 | Every execution reports `gas_used ≤ gas_limit` and `gas_used ≤ block gas limit`; gas weight version is part of consensus rules | Invariant 12, ADR-0014 Amendment 1; `BLOCK_GAS_LIMIT = 30_000_000` enforced via `check_block_gas`; fee charging is Stage 6 |
 | 7 | Staking locks, withdrawals, and unbonding are explicit state transitions; only the stake owner can withdraw; no withdrawal before the defined delay; balances never underflow | ADR-0018 unbonding/long-range rationale; current prototype has no ownership check and no unbonding |
 | 8 | Slashing occurs only for enumerated evidence types and cannot exceed the offender's stake; destination and whistleblower payout are specified | ADR-0018 and threat model; percentages are still open |
 | 9 | The 5% maximum stake cap is enforced with a defined inclusion/exclusion rule for delegations and is tested at epoch rotation | Invariant 21; UFC-105 |
@@ -812,8 +815,9 @@ status documents and tests are the only truthful reporting mechanism.
   `tests/golden/receipts.json` — payload/receipt codec tests.
 - `crates/ufc-node/tests/tx_execution.rs` — regtest transaction, replay, insufficient
   balance, code/blob, and stake tests.
-- `crates/ufc-core/src/vm_traits.rs` — `ExecutionParams` gas fields,
-  `BLOCK_GAS_LIMIT_PLACEHOLDER = 0`.
+- `crates/ufc-core/src/vm_traits.rs` — `ExecutionParams` gas fields
+  (`block_gas_limit`); `crates/ufc-core/src/economics.rs` —
+  `BLOCK_GAS_LIMIT = 30_000_000`, `check_block_gas`.
 - `crates/ufc-vm-wasm/src/gas.rs` and `gas_weights.rs` — fuel conversion, host weights,
   `GAS_WEIGHTS_VERSION = 1`.
 - `crates/ufc-vm-wasm/src/limits.rs`, `host.rs`, `executor.rs` — limits, host charging,

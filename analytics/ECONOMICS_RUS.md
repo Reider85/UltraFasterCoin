@@ -90,10 +90,10 @@
 | Учёт выпуска | `RegtestExecutor::from_genesis` зачисляет балансы, но аккаунты хранят только `u128` `balance` в «базовых единицах»; нет агрегированного supply, журнала выпуска, счётчика сжигания или состояния эмиссии | `crates/ufc-core/src/serialize.rs` (`AccountWire`), `crates/ufc-core/src/state.rs`, `crates/ufc-node/src/executor.rs` **[CODE]** |
 | Переход состояния | SMT применяет и откатывает общие операции над аккаунтами и storage. `RegtestExecutor` теперь последовательно применяет подписанные транзакции: transfer, create/call через VM, хранение blob и stake deposit/withdraw; комиссии он не списывает | `crates/ufc-core/src/state.rs` (`State`, `StateOp`, `Block`); `crates/ufc-node/src/executor.rs` (`RegtestExecutor`) **[CODE]** |
 | Схема транзакции | Внешний конверт `Transaction` остаётся общим, но `TxPayload` теперь содержит типизированные тела transfer, create, call, blob, stake deposit и stake withdraw с каноническими кодеками и `check_tx_shape`. `Call` несёт `gas_limit`; ни payload, ни конверт не содержат комиссии или цены gas | `crates/ufc-core/src/serialize.rs` (`Transaction`, `TX_TYPE_*`), `crates/ufc-core/src/tx_types.rs`, `crates/ufc-core/src/consensus_rules.rs` **[CODE]** |
-| Gas metering в VM | Топливо wasmi переводится в gas 1:1; есть веса host-функций с `GAS_WEIGHTS_VERSION = 1`; OutOfGas откатывает кадр. Веса и конверсия явно предварительные (`TODO(ADR-0014 amendment)`) | `crates/ufc-vm-wasm/src/gas.rs`, `gas_weights.rs`, `executor.rs` **[CODE]** |
-| Лимит gas блока | `Call` принимает `gas_limit` на исполнение, а executor передаёт `block_gas_limit` в контекст блока, но протокольная константа — заглушка `0` | `crates/ufc-core/src/vm_traits.rs` (`BLOCK_GAS_LIMIT_PLACEHOLDER`), `crates/ufc-node/src/executor.rs` **[CODE]** |
+| Gas metering в VM | Топливо `wasmi 2.0.6` переводится в gas 1:1; есть веса host-функций с `GAS_WEIGHTS_VERSION = 1`; OutOfGas откатывает кадр. Веса и конверсия нормативны в ADR-0014 Amendment 1 (калибровка по бенчмаркам открыта, UFC-169) | `crates/ufc-vm-wasm/src/gas.rs`, `gas_weights.rs`, `executor.rs`; `docs/ADR/0014-gas-metering.md` **[CODE/DESIGN]** |
+| Лимит gas блока | `Call` принимает `gas_limit` на исполнение, `check_block_gas` ограничивает его сверху `BLOCK_GAS_LIMIT = 30_000_000`, executor передаёт `block_gas_limit` в контекст блока | `crates/ufc-core/src/economics.rs` (`BLOCK_GAS_LIMIT`, `check_block_gas`), `crates/ufc-core/src/vm_traits.rs`, `crates/ufc-node/src/executor.rs` **[CODE]** |
 | Receipts | `Receipt { status, gas_used, logs }` создаётся для каждой применённой regtest-транзакции и неизменно хранится по `txid` в памяти. Receipt для transfer/create/blob/stake сообщает `gas_used = 0`; только `Call` использует счётчик gas VM. Полей комиссии нет, receipts не персистентны | `crates/ufc-core/src/serialize.rs`; `crates/ufc-node/src/executor.rs`; UFC-034 `DONE (P1-08)` **[CODE]** |
-| Рынок комиссий | Нет лимита gas блока, `min_relay_fee`, логики base fee, списания комиссий, сжигания или зачисления комиссий валидаторам. Даже успешные вызовы с ненулевым `gas_used` не списывают средства; UFC-035 — `TODO` | `crates/ufc-node/src/executor.rs`; `analytics/BACKLOG.md` UFC-035, UFC-106 **[CODE absence]** |
+| Рынок комиссий | Нет `min_relay_fee`, логики base fee, списания комиссий, сжигания или зачисления комиссий валидаторам (лимит блока соблюдается, но не имеет цены). Даже успешные вызовы с ненулевым `gas_used` не списывают средства; полный рынок комиссий — Stage 6 (UFC-106) | `crates/ufc-node/src/executor.rs`; `analytics/BACKLOG.md` UFC-035 (`DONE`), UFC-106 **[CODE absence]** |
 | Стейкинг и слэшинг | Существует прототип Stage 1: минимум 1 000 базовых единиц на депозит, списание с отправителя, добавление в агрегированный слот блокировки валидатора в SMT, мгновенный вывод. Нет карты владельцев стейка или авторизации вывода, делегирования, комиссии, эпох, наград, слэшинга, потолка 5% или unbonding; полный стейкинг — Stage 6, `UFC-103..105` — `TODO` | `crates/ufc-core/src/tx_types.rs` (`TxPayload::Stake*`, `STAKE_SLOT_KEY`, `MIN_STAKE_BASE_UNITS`); `crates/ufc-node/src/executor.rs` **[CODE/DESIGN]** |
 | Хвостовая эмиссия | `tail_emission_bps` сериализуется и закреплён хэшем генезиса; ничто её не вычисляет, не активирует и не выпускает | `crates/ufc-core/src/serialize.rs`; UFC-107 `TODO` **[CODE/DESIGN]** |
 | Governance | Нет `governance.rs`, типа `consensus_version`, on-chain сигнализации UFIP и механизма activation epoch в коде | Список модулей `crates/ufc-core/src/lib.rs`; UFC-036/108 `TODO` **[CODE absence]** |
@@ -286,11 +286,15 @@ Stage 1 определяет `MIN_STAKE_BASE_UNITS: u128 = 1000` и примен
   максимальной комиссии, и ни у одного типа транзакции нет поля комиссии;
 - списывает средства за исполнение с какого-либо аккаунта, даже если `gas_used > 0`;
 - зачисляет что-либо валидатору или сжигает средства;
-- применяет лимит gas на весь блок (executor передаёт `BLOCK_GAS_LIMIT_PLACEHOLDER = 0`);
 - учитывает gas для простых transfer/create/stake/blob: их прототипные receipts
   записывают `gas_used = 0`.
 
-Веса gas версионированы (`GAS_WEIGHTS_VERSION = 1`) и предварительны. ADR-0014 считает
+Лимит на весь блок `BLOCK_GAS_LIMIT = 30_000_000` применяется через `check_block_gas`
+(`ufc-core/src/economics.rs`) и передаётся в контекст блока, но комиссия за него не
+взимается.
+
+Веса gas версионированы (`GAS_WEIGHTS_VERSION = 1`) и нормативны в ADR-0014
+Amendment 1 (калибровка по бенчмаркам остаётся открытой, UFC-169). ADR-0014 считает
 веса консенсусно значимыми, а их изменение требует механизма активации. Golden-файл gas
 и property-тесты фиксируют текущее поведение `gas_used`, но не экономическую цену.
 
@@ -686,7 +690,7 @@ tail(S_t) = S_t × r / E          (одна из возможных полити
 | 3 | `fee_burned + fee_to_validator = total_fees` исчерпывающе проверяется на целых единицах; сожжённые средства удаляются и никогда не зачисляются | Инвариант ADR-0019 и принцип отсутствия фиктивных данных |
 | 4 | Распределение наград в сумме точно равно эмиссии эпохи плюс пулу комиссий; у остатка от округления есть определённый владелец; награду нельзя получить дважды | Нужно для детерминированного консенсуса и ограниченного бюджета безопасности |
 | 5 | Хвостовая эмиссия активируется только по заданному условию и на границе, никогда задним числом; эпоха с неактивной формулой выпускает ноль | Активация хвостовой эмиссии привязана к стадии/формуле в ROADMAP/UFC-107, а не происходит автоматически в коде |
-| 6 | Каждое исполнение сообщает `gas_used ≤ gas_limit` и `gas_used ≤ block gas limit`; версия весов gas входит в консенсусные правила | Инвариант 12, ADR-0014; сейчас лимит блока — заглушка |
+| 6 | Каждое исполнение сообщает `gas_used ≤ gas_limit` и `gas_used ≤ block gas limit`; версия весов gas входит в консенсусные правила | Инвариант 12, ADR-0014 Amendment 1; `BLOCK_GAS_LIMIT = 30_000_000` применяется через `check_block_gas`; взимание комиссий — Stage 6 |
 | 7 | Блокировки стейка, выводы и unbonding — явные переходы состояния; вывести средства может только владелец стейка; вывода до заданной задержки нет; балансы не уходят в минус | Обоснование unbonding/long-range в ADR-0018; в текущем прототипе нет проверки владельца и unbonding |
 | 8 | Слэшинг возможен только для перечисленных типов доказательств и не превышает стейк нарушителя; получатель и выплата информатору заданы | ADR-0018 и threat model; проценты всё ещё открыты |
 | 9 | Потолок 5% стейка на валидатора применяется по определённому правилу включения/исключения делегирований и проверяется при ротации эпохи | Инвариант 21; UFC-105 |
@@ -846,8 +850,9 @@ tail(S_t) = S_t × r / E          (одна из возможных полити
   `tests/golden/receipts.json` — тесты кодеков payload/receipt.
 - `crates/ufc-node/tests/tx_execution.rs` — regtest-тесты транзакций, replay,
   недостатка баланса, кода/blob и стейка.
-- `crates/ufc-core/src/vm_traits.rs` — поля gas в `ExecutionParams`,
-  `BLOCK_GAS_LIMIT_PLACEHOLDER = 0`.
+- `crates/ufc-core/src/vm_traits.rs` — поля gas в `ExecutionParams`
+  (`block_gas_limit`); `crates/ufc-core/src/economics.rs` —
+  `BLOCK_GAS_LIMIT = 30_000_000`, `check_block_gas`.
 - `crates/ufc-vm-wasm/src/gas.rs` и `gas_weights.rs` — конверсия топлива, веса
   host-функций, `GAS_WEIGHTS_VERSION = 1`.
 - `crates/ufc-vm-wasm/src/limits.rs`, `host.rs`, `executor.rs` — лимиты, списание в

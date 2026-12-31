@@ -14,9 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   таблица весов host-функций, списание до операции, типизированный
   `VmError::OutOfGas` с полным revert кадра, реальный `gas_left`, передача
   остатка gas во вложенные вызовы (`CallRequest.gas_limit`/
-  `CallOutcome.gas_used`). Конверсия fuel↔gas и веса provisional с пометкой
-  `TODO(ADR-0014 amendment)`, защищены golden `tests/golden/gas.json` и
-  proptest детерминизма `gas_used`.
+  `CallOutcome.gas_used`). Конверсия fuel↔gas и веса защищены golden
+  `tests/golden/gas.json` и
+  proptest детерминизма `gas_used`; изначально provisional, зафиксированы
+  normative в ADR-0014 Amendment 1 (см. Changed).
 - Precompiles Stage 1 (P1-04, UFC-029): `ufc-vm-wasm/precompiles.rs` —
   ecrecover, sha256, keccak, blake3, bls_aggregate (агрегация и
   агрегированная верификация), modexp (EIP-198-подобный формат) по адресам
@@ -43,6 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   сгенерированных JSON, типизированный `DataSource` с честным
   `NotImplemented`, vitest-тесты и axe-core гейт в CI на всех роутах в двух
   темах (UFC-177).
+
+### Changed
+
+- ADR-0014 Amendment 1 (BF-16): fuel-счётчик `wasmi 2.0.6` с
+  `FUEL_PER_GAS = 1`, таблица весов host functions (`GAS_WEIGHTS_VERSION = 1`)
+  и веса прекомпайлов объявлены normative-источником инструкционных весов
+  Stage 1; снято противоречие ADR-0014 ↔ `ufc-vm-wasm/gas.rs`, обновлены
+  устаревшие ссылки на `BLOCK_GAS_LIMIT_PLACEHOLDER = 0` в
+  `analytics/ECONOMICS.md` / `ECONOMICS_RUS.md` на фактический
+  `BLOCK_GAS_LIMIT = 30_000_000`.
 
 ## [0.2.0] — core + VM + state — 2026-12-23
 

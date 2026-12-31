@@ -1,9 +1,10 @@
-//! Gas metering поверх wasmi fuel (ADR-0014, P1-05/UFC-030).
+//! Gas metering поверх wasmi fuel (ADR-0014 Amendment 1, P1-05/UFC-030).
 //!
-//! Инструкции считаются встроенным fuel-счётчиком wasmi; веса host-функций
-//! списываются этим модулем ДО выполнения операции. Конверсия fuel ↔ gas —
-//! константа: 1 fuel = 1 gas. Значение не задано в ADR-0014, поэтому оно
-//! provisional и помечено `TODO(ADR-0014 amendment)` (правило 10 P1-00).
+//! Инструкции считаются встроенным fuel-счётчиком `wasmi 2.0.6`; веса
+//! host-функций списываются этим модулем ДО выполнения операции. Конверсия
+//! fuel ↔ gas зафиксирована в ADR-0014 Amendment 1: 1 fuel = 1 gas
+//! (`FUEL_PER_GAS`). Изменение конверсии, весов или версии wasmi —
+//! consensus-изменение (UFIP + activation epoch).
 //!
 //! wasmi 2.0.6 не предоставляет `Caller::consume_fuel`: списание идёт через
 //! `get_fuel`/`set_fuel` с проверкой `checked_sub`; при нехватке топлива
@@ -16,7 +17,7 @@ use wasmi::Caller;
 use crate::abi::{trap, HostCtx};
 use crate::error::wasm_error;
 
-/// TODO(ADR-0014 amendment): конверсия fuel ↔ gas; 1 fuel = 1 gas.
+/// Normative конверсия fuel ↔ gas (ADR-0014 Amendment 1): 1 fuel = 1 gas.
 /// Изменение константы меняет `gas_used` и является consensus-изменением.
 pub const FUEL_PER_GAS: u64 = 1;
 
@@ -25,7 +26,7 @@ pub fn gas_to_fuel(gas: u64) -> Option<u64> {
     gas.checked_mul(FUEL_PER_GAS)
 }
 
-/// Перевод fuel в gas (deferred-деление для будущего amendment).
+/// Перевод fuel в gas (деление на normative `FUEL_PER_GAS = 1`).
 pub fn fuel_to_gas(fuel: u64) -> u64 {
     fuel / FUEL_PER_GAS
 }
