@@ -1,5 +1,7 @@
 name: BF-13 linux golden bootstrap
 on:
+  push:
+    branches: [bf13-goldens-bootstrap]
   workflow_dispatch:
 jobs:
   bootstrap:
