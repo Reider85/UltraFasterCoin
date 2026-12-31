@@ -78,6 +78,13 @@ fn do_call(
         Ok(depth) => depth,
         Err(err) => return trap(caller, err),
     };
+    // BF-19: зарезервировать nested_limit авансом ДО вложенного исполнения;
+    // неиспользованная часть возвращается после возврата из кадра. При
+    // FUEL_PER_GAS = 1 расход эквивалентен списанию outcome.gas_used после
+    // вызова (golden-векторы не меняются). TODO(ADR-0014 amendment): при смене
+    // конверсии fuel↔gas резервирование/возврат — consensus-изменение
+    // (UFIP + activation epoch, ADR-0014 Amendment 1).
+    gas::reserve(caller, gas_limit)?;
     let outcome = {
         let ctx = caller.data_mut();
         match ctx.host.call(CallRequest {
@@ -88,11 +95,19 @@ fn do_call(
             call_depth,
         }) {
             Ok(outcome) => outcome,
+            // При OutOfGas внутри вложенного кадра резерв НЕ возвращается:
+            // вызывающий кадр тоже теряет весь оставшийся gas (EIP-150).
             Err(HostError::OutOfGas) => return gas::trap_out_of_gas(caller),
             Err(err) => return host_trap(caller, err),
         }
     };
-    gas::charge(caller, outcome.gas_used)?;
+    if outcome.gas_used > gas_limit {
+        // Хост обязан не превышать request.gas_limit (ufc-core/vm_traits.rs);
+        // для некорректного хоста списываем превышение из остатка кадра.
+        gas::charge(caller, outcome.gas_used - gas_limit)?;
+    } else {
+        gas::refund(caller, gas_limit - outcome.gas_used, gas_limit)?;
+    }
     if outcome.output.len() > usize::try_from(out_cap).unwrap_or(usize::MAX) {
         return trap(
             caller,

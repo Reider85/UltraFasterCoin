@@ -304,15 +304,26 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   перемешаны); добавить вариант для account-ops. Тест обязан падать на
   непрефиксной версии BF-01.
 
-### BF-19 — Nested-call gas не резервируется до исполнения
+### BF-19 — Nested-call gas не резервируется до исполнения ✅ FIXED
 - **Файл:** `crates/ufc-vm-wasm/src/host.rs:74-95`
 - **Промпт:** P1-05 (списание до выполнения операции)
 - **Баг:** EIP-150 вычисляет лимит вложенного фрейма, но топливо не
   резервируется; `outcome.gas_used` списывается после возврата. При
   `FUEL_PER_GAS = 1` и EIP-150-границе безопасно, но хрупко при смене конверсии.
-- **Фикс:** зарезервировать `nested_limit` (списать авансом, вернуть
-  неиспользованное) либо оставить как есть, но добавить doc + `TODO(ADR-0014
-  amendment)` рядом с существующим, чтобы поведение было зафиксировано явно.
+- **Фикс:** в `crates/ufc-vm-wasm/src/gas.rs` добавлены `reserve` (авансовое
+  списание `gas_to_fuel(nested_limit)` до вложенного исполнения) и `refund`
+  (возврат неиспользованного остатка с ограничением зарезервированной суммой и
+  начальным топливом кадра). В `host.rs::do_call` резерв снимается после
+  расчёта `nested_limit`/`call_depth` и до `ctx.host.call`; после возврата
+  возвращается `nested_limit - outcome.gas_used` (превышение, если хост нарушил
+  контракт `CallOutcome::gas_used <= request.gas_limit`, списывается из остатка
+  кадра). При `HostError::OutOfGas` резерв не возвращается —
+  `gas::trap_out_of_gas` обнуляет fuel вызывающего кадра (EIP-150). Добавлен
+  doc + `TODO(ADR-0014 amendment)` о consensus-чувствительности при смене
+  `FUEL_PER_GAS`. При `FUEL_PER_GAS = 1` расход совпадает с прежним
+  (golden-векторы не меняются); регрессионные тесты —
+  `gas.rs::tests` и `tests/gas_metering.rs` (`nested_call_reserves_limit_and_refunds_unused_gas`,
+  `nested_out_of_gas_burns_reserved_gas`).
 
 ---
 

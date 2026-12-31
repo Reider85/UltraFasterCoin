@@ -300,6 +300,36 @@ fn nested_call_forwards_and_charges_gas() {
     assert!(outcome.gas_used > host.inner_gas_used[0]);
 }
 
+/// BF-19: `nested_limit` резервируется авансом, а неиспользованная часть
+/// возвращается вызывающему кадру после возврата из вложенного вызова.
+#[test]
+fn nested_call_reserves_limit_and_refunds_unused_gas() {
+    let executor = WasmExecutor::new();
+    let gas_limit = 100_000;
+    let mut input = CALLEE.to_vec();
+    input.extend_from_slice(&[0x42; 32]);
+    input.extend_from_slice(b"read");
+
+    let mut cheap = GasHost::new(&executor);
+    let cheap_outcome = cheap.run("call_contract", &input, gas_limit).unwrap();
+    assert_eq!(cheap_outcome.status, RECEIPT_STATUS_SUCCESS);
+    assert_eq!(cheap.inner_gas_used.len(), 1);
+
+    // Outer-код и лимит те же → остаток перед вызовом и EIP-150-лимит те же.
+    // Разница полного gas_used обязана равняться разнице gas вложенных кадров:
+    // неиспользованный резерв возвращается, а не сгорает целиком.
+    let mut expensive = GasHost::new(&executor);
+    expensive.codes.insert(CALLEE, code("storage_roundtrip"));
+    let expensive_outcome = expensive.run("call_contract", &input, gas_limit).unwrap();
+    assert_eq!(expensive_outcome.status, RECEIPT_STATUS_SUCCESS);
+    assert_eq!(expensive.inner_gas_used.len(), 1);
+    assert!(expensive.inner_gas_used[0] > cheap.inner_gas_used[0]);
+    assert_eq!(
+        expensive_outcome.gas_used - cheap_outcome.gas_used,
+        expensive.inner_gas_used[0] - cheap.inner_gas_used[0],
+    );
+}
+
 #[test]
 fn out_of_gas_inside_nested_call_reverts_outer_frame() {
     let executor = WasmExecutor::new();
@@ -311,6 +341,32 @@ fn out_of_gas_inside_nested_call_reverts_outer_frame() {
         host.storage.is_empty(),
         "outer buffered write must be reverted"
     );
+    assert!(host.logs.is_empty());
+}
+
+/// BF-19: при OutOfGas внутри вложенного кадра зарезервированный gas не
+/// возвращается — вызывающий кадр отчитывает полный лимит (EIP-150).
+#[test]
+fn nested_out_of_gas_burns_reserved_gas() {
+    let executor = WasmExecutor::new();
+    let gas_limit = 1_000_000;
+    let mut host = GasHost::new(&executor);
+    host.inner_gas_override = Some(1);
+    let failure = executor
+        .execute_with_failure(
+            &mut host,
+            &code("write_then_call"),
+            &CALLEE,
+            &params(gas_limit, 0),
+        )
+        .expect_err("nested OutOfGas");
+    assert!(
+        matches!(failure.error, VmError::OutOfGas { limit, .. } if limit == gas_limit),
+        "got {}",
+        failure.error
+    );
+    assert_eq!(failure.gas_used, gas_limit);
+    assert!(host.storage.is_empty());
     assert!(host.logs.is_empty());
 }
 
