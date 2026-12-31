@@ -40,7 +40,7 @@ Strangecoin»).
 | Сквозные треки | UFC-160..173 | 14 | 1 |
 | UI-фундамент (Stage 0, P0-11..P0-14) | UFC-174..177 | 4 | 4 |
 | UI-клиент (Stage 1, P1-11..P1-15) | UFC-178..182 | 5 | 5 |
-| **Всего** | UFC-001..182 | **182** | **61** |
+| **Всего** | UFC-001..182 | **182** | **62** |
 
 UFC-015 и UFC-016 — `IN PROGRESS (P0-07)`: черновики `THREAT_MODEL.md` и
 `dag_consensus.tla` подготовлены, ожидают ревью человеком; в счётчике DONE не
@@ -57,7 +57,7 @@ UFC-095..098 остаются `TODO` (Stage 5).
 В счётчиках Stage 1–9, сквозных треков и UI-клиента учтены фактически закрытые
 задачи (`DONE`) — принятые ADR-документы и закрытые кодовые задачи (Stage 1:
 `UFC-025..037`, P1-01..P1-10; UI-клиент: `UFC-178..182`, P1-11..P1-15), даже если
-остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 61/182.
+остальные кодовые задачи стадий ещё `TODO`; всего `DONE` — 62/182.
 
 Обозначения треков: `core`, `vm`, `state`, `dag`, `bft`, `net`, `storage`,
 `api`, `mcp`, `acp`, `sdk`, `ui`, `economics`, `governance`, `security`,
@@ -383,6 +383,8 @@ unapply/apply roundtrip на `State` и `RegtestExecutor`. `CHANGELOG.md`:
 Сверка BF-10 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-031): фикстура `crates/ufc-vm-wasm/tests/fixtures/arith_overflow.wat` теперь вызывает реальный integer overflow (`i32.div_s -2147483648 -1` → `integer overflow`), а прежний путь деления на ноль вынесен в `arith_div_zero.wat` (делитель из входных байтов по адресу 0). В `tests/vm_limits.rs` оба случая проверяются на типизированный `VmError::Invoke` с уточнением `reason` (`integer overflow` / `integer divide by zero`), без паники; оба кейса добавлены в differential-корпус (`tests/differential.rs`) и fuzz-корпус (`fuzz/harness/src/lib.rs`), README крейта дополнен. Golden-векторы и статус `UFC-031` (`DONE (P1-06)`) не меняются.
 
 Сверка BF-11 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-030/034): в `ufc-core/src/vm_traits.rs` добавлены `VmFailure { error, gas_used }` и `Executor::execute_with_failure` (fallback `gas_used: 0` только для executor'ов без metering, с doc-комментарием); `WasmExecutor` переопределяет метод и пробрасывает фактический расход из remaining fuel кадра при любом провале (trap/revert/лимиты/host error), сохраняя семантику `OutOfGas { used }`; `vm_failure_receipt` в `ufc-node/src/executor.rs` теперь берёт `gas_used` из `VmFailure`, а не обнуляет его для не-OOG ошибок. В `ufc-node/tests/tx_execution.rs` OOG-путь дополнен проверкой `gas_used <= 1` (при лимите 1 wasmi прерывает до списания топлива за блок инструкций) и добавлен регрессионный тест `failed_vm_calls_report_actual_gas_used` (trap/revert → `gas_used > 0`, детерминизм receipt при `unapply_last` + reapply), в `ufc-vm-wasm/tests/gas_metering.rs` — `execute_with_failure_reports_gas_for_non_oog_errors`. Golden-векторы и статусы `UFC-030` (`DONE (P1-05)`) / `UFC-034` (`DONE (P1-08)`) не меняются.
+
+Сверка BF-15 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится, статусы задач не меняются): итог сводки исправлен «61» → «62» (и проза `61/182` → `62/182`) — сумма строк сводки 18+17+1+1+2+3+3+3+2+2+1+4+5 и число табличных строк `DONE` равны 62. Пропущенная 62-я задача — `UFC-036` (`DONE (P1-09)`, `ufc-core/governance.rs`): в `5d6b0e4` закрылись `UFC-035`/`UFC-036`, но итог и строка Stage 1 выросли только на 1; в `e95c735` строка Stage 1 поправлена на +2, а итог — снова на +1, откуда и возник отрыв на единицу. Метрика P1-14 исправлена «34 теста» → «42 теста в 9 файлах»: на момент аудита (`stage1_dod_audit.md`) было 39 тестов в 8 файлах, BF-13 (`7af24e4`) добавил `tools/explorer/tests/screenshots_golden.test.ts` ещё с 3 тестами. Чек #10 `analytics/stage1_dod_audit.md` снят из FAIL в OK.
 
 Явные переносы DoD Этапа 1 (инвариант #29, Honesty):
 - «Fuzzing: 0 crashes за 7 дней на новых targets» — заменено фактически
@@ -780,7 +782,7 @@ trailing bytes); `blake3` — из audited `@noble/hashes` (без hand-written 
 'UFC-181' }`, в UI `common.unavailable` (инв. #29). i18n en/ru/zh расширен с
 полным паритетом (кодеген `src/i18n.rs` + `web/i18n/*.json`); `scripts/axe.mjs`
 дополнен новым роутом — 0 критических нарушений в 2 темах; `npm run build` и
-`npm test` (34 теста) green. Честные переносы (инв. #29): верификация подписи в
+`npm test` (42 теста в 9 файлах) green. Честные переносы (инв. #29): верификация подписи в
 web и подключение к `ufc-api` — Stage 5 (UFC-097), UFC-095..098 остаются `TODO`.
 
 Сверка P1-15 (нового UFC ID сверх UFC-182 не вводится): `design/tokens.toml`

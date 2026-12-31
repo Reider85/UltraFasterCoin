@@ -28,13 +28,13 @@
 | P1-07 JSON ABI | UFC-032 | ✅ OK | только протухший README (**BF-09**) |
 | P1-08 Tx + Receipts | UFC-033/034 | ❌ FAIL | **BF-02 (крит.)**: StakeWithdraw без проверки владельца — любой может вывести чужой стейк; **BF-05**: `unapply_last` не откатывает blobs/codes |
 | P1-09 Economics/Governance | UFC-035/036 | ✅ OK* | EPOCHS_PER_YEAR/MIN_RELAY_FEE захардкожены (честные TODO, но промпт требовал genesis-параметр); `consensus_version` не подключён к Block |
-| P1-10 Differential/fuzz/regtest | UFC-037 | ✅ OK* | противоречие ADR-0014 ↔ wasmi-fuel (нужен amendment); счётчики BACKLOG неверны; continuous fuzz не начат |
+| P1-10 Differential/fuzz/regtest | UFC-037 | ✅ OK* | противоречие ADR-0014 ↔ wasmi-fuel (нужен amendment); счётчики BACKLOG исправлены (BF-15); continuous fuzz не начат |
 | P1-11 UI wallet | UFC-178 | ⚠️ PARTIAL | **BF-06**: мнемоника/пароль не затираются при уходе с экрана Wallet в середине создания |
 | P1-12 UI tx-builder | UFC-179 | ✅ OK | тесты в `tx_builder.rs`, а не `launcher_ui.rs` (косметика) |
 | P1-13 UI embedded regtest | UFC-180 | ✅ OK* | embedded-нода работает с chain_id=2 (tufc1), а Stage-1 дефолт — rufc1; несогласованность с P1-11 |
 | P1-14 UI tx-inspector | UFC-181 | ✅ OK | золотой паритет Rust↔TS реальный; мёртвая ветка fallback |
 | P1-15 UI UX/a11y/i18n | UFC-182 | ⚠️ PARTIAL | **BF-14** закрыт (`crates/ufc-ui/docs/wcag-contrast.md` на месте, 29 пар × 2 темы, сверяется тестом); **BF-13**: web-скриншот-гейт без linux-хэшей не сравнивает пиксели в CI |
-| P1-99 DoD-валидация | — | — | собственный аудит репо зафиксировал 2 FAIL (ADR-0014, счётчики) — оба остаются открытыми |
+| P1-99 DoD-валидация | — | — | собственный аудит репо зафиксировал 2 FAIL (ADR-0014, счётчики); счётчики закрыты BF-15, остаётся ADR-0014 (BF-16) |
 
 Соблюдено по всем промптам: нет `serde_json` в consensus-пути, нет `println!`,
 ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-заглушки типизированы и
@@ -250,13 +250,18 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   контрастом и порогами из `PAIRS`, поэтому расхождение отчёта с токенами
   ломает CI (`UI gates` + `cargo test --all`) и не может попасть в PR незамеченным.
 
-### BF-15 — Счётчики BACKLOG неверны
-- **Файл:** `analytics/BACKLOG.md:43,60` («61 DONE», фактически 62), `:699`
-  («34 теста» web, фактически 39)
+### BF-15 — Счётчики BACKLOG неверны ✅ FIXED
+- **Файл:** `analytics/BACKLOG.md:43,60` («61 DONE», фактически 62), `:783`
+  («34 теста» web, фактически 42)
 - **Промпт:** P1-10 (сводка по фактам), P1-99 п.10; собственный
-  `analytics/stage1_dod_audit.md` (check #10 FAIL) — остался неисправленным.
-- **Фикс:** пересчитать счётчик DONE (и указать, какая строка даёт 62-ю —
-  сверить таблицы треков), исправить «34»→«39».
+  `analytics/stage1_dod_audit.md` (check #10 FAIL).
+- **Факт:** сумма строк сводки и число табличных строк `DONE` = 62;
+  пропущенная 62-я — `UFC-036` (`DONE (P1-09)`), не учтённая в итоге с
+  `5d6b0e4` / `e95c735`. Web-тестов на текущем HEAD 42 в 9 файлах (на момент
+  аудита 39 в 8 файлах; BF-13 добавил 3 теста в `screenshots_golden.test.ts`).
+- **Фикс:** итог `61` → `62` и проза `61/182` → `62/182`, `34 теста` →
+  `42 теста в 9 файлах`, добавлена «Сверка BF-15» в `BACKLOG.md`; чек #10
+  `analytics/stage1_dod_audit.md` снят из FAIL в OK.
 
 ### BF-16 — Противоречие ADR-0014 ↔ wasmi-fuel (требуется amendment)
 - **Файлы:** `docs/ADR/0014-gas-metering.md:40-42` против
@@ -393,11 +398,11 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
 2. **Детерминизм VM:** BF-08 (сначала fixture-тест на SIMD, потом решение),
    BF-07 (решение + golden), BF-10, BF-17, BF-19.
 3. **UI/честность:** BF-06, BF-13, BF-12, BF-31 (BF-14 закрыт).
-4. **Docs/процесс:** BF-09, BF-11(частично docs), BF-15, BF-16, BF-22, BF-23,
+4. **Docs/процесс:** BF-09, BF-11(частично docs), BF-16, BF-22, BF-23,
    BF-25, BF-28, BF-29, BF-30.
 5. **Cosmetic:** BF-20, BF-21, BF-24, BF-26, BF-27, BF-32.
 
 Каждый фикс — отдельный PR по правилам `AGENTS.md` (fmt → clippy -D warnings →
 test → doc), ID фикс-а указывать в описании PR. После пунктов 1-2 прогнать
 P1-99 повторно (пункты 6, 7, 12 чек-листа) и обновить
-`analytics/stage1_dod_audit.md` (снять FAIL #6/#10 после BF-15/BF-16).
+`analytics/stage1_dod_audit.md` (FAIL #10 снят BF-15; FAIL #6 — после BF-16).
