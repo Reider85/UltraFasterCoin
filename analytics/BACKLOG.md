@@ -802,9 +802,11 @@ Locale-aware числа/даты: `ufc-ui/src/format.rs` и `tools/explorer/src/
 (6 экранов × 2 темы, `docs/ui/screenshots/`, точное пиксельное сравнение на
 Linux; на остальных ОС — детерминизм/непустота/непрозрачность из-за системных
 шрифтов), 4 golden PNG `/tx/inspect` в `docs/ui/screenshots/web/` +
-`tests/golden/screenshots.json` и шаг `npm run screenshots` в CI `web`
-(артефакт загружается; для платформ без golden — структурная проверка PNG
-1280×900). axe-core: 6 роутов × 2 темы = 0 критических. `ufc-ui/README.md`
+`tests/golden/screenshots.json` и шаг `npm run screenshots` с `UFC_WEB_GOLDEN=1`
+в CI `web`: канонические SHA-256 для `platforms.linux` на закреплённом
+`ubuntu-26.04` (точное пиксельное сравнение, BF-13; `win32` — вторичный блок,
+на остальных ОС без golden — структурная проверка PNG 1280×900; снимки
+загружаются артефактом). axe-core: 6 роутов × 2 темы = 0 критических. `ufc-ui/README.md`
 дополнен картой экранов, честной таблицей «Stage 1 / Stage 3–5» и актуальными
 ограничениями egui a11y (ADR-0013 amendment, P0-13); `CHANGELOG.md` — блок
 «UI-клиент (UFC-178..182)» в составе `0.2.0`. Честные переносы (инв. #29):

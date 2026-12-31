@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "canonical_os": "linux",
+  "runner_image": "ubuntu-26.04",
+  "algorithm": "sha256-png",
+  "width": 1280,
+  "height": 900,
   "platforms": {
     "win32": {
       "tx-inspect-dark.png": "d5dc2491de03d6a23d57223f8c7d95691a14eb6647536362b065424511258721",
