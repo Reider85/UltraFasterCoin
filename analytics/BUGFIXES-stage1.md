@@ -329,12 +329,21 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
 
 ## 4. Мелкие фиксы и документация (P2)
 
-### BF-20 — Неверный тип ошибки при отсутствии экспорта контракта
+### BF-20 — Неверный тип ошибки при отсутствии экспорта контракта ✅ FIXED
 - `crates/ufc-vm-wasm/src/executor.rs:76-79, 92-97`: отсутствие экспортов
   `invoke`/`memory` репортится как `VmError::MissingImport { module: "contract" }`.
   Это Missing **Export** (экспорт отсутствует в инстанцированном модуле, а не
-  импорт в нём). Фикс: добавить `VmError::MissingExport { name }` (или
-  `MissingEntry`) и поправить тексты тестов.
+  импорт в нём).
+- **Фикс:** в `crates/ufc-core/src/vm_traits.rs` добавлен
+  `VmError::MissingExport { name }` с `#[error("missing export: {name}")]`;
+  `MissingImport { module, name }` сохранён для настоящих отсутствующих
+  host-импортов. `executor.rs` (`invoke`, `memory`) и `abi.rs::memory` теперь
+  возвращают `MissingExport`; reference-исполнитель wasmtime в
+  `tests/differential.rs` приведён к той же семантике (отсутствующий экспорт →
+  `MissingExport`, несовпадение сигнатуры → `Instantiation`), в `error_class`
+  добавлен класс `MissingExport`. В `tests/vm_host_functions.rs` обновлены
+  ожидания и проверен `Display` обеих ошибок. Golden-векторы и consensus-байты
+  не меняются.
 
 ### BF-21 — `encode_receipt` молча усекает счётчик логов
 - `crates/ufc-core/src/serialize.rs:588` — `u32::try_from(len).unwrap_or(u32::MAX)`.

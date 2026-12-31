@@ -168,6 +168,13 @@ pub enum VmError {
         /// Имя функции импорта.
         name: String,
     },
+    /// Экспорт, отсутствующий в инстанцированном модуле контракта
+    /// (`invoke`, `memory`; BF-20).
+    #[error("missing export: {name}")]
+    MissingExport {
+        /// Имя отсутствующего экспорта.
+        name: String,
+    },
     /// Ошибка инстанциации (линковка/старт-функция).
     #[error("instantiation failed: {0}")]
     Instantiation(String),

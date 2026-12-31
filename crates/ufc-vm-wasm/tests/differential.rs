@@ -116,8 +116,7 @@ fn host_memory(caller: &mut Caller<'_, HostCtx>) -> Result<Memory, VmError> {
     caller
         .get_export("memory")
         .and_then(Extern::into_memory)
-        .ok_or_else(|| VmError::MissingImport {
-            module: "contract".to_string(),
+        .ok_or_else(|| VmError::MissingExport {
             name: "memory".to_string(),
         })
 }
@@ -713,16 +712,17 @@ impl Executor for WasmtimeExecutor {
         let memory =
             instance
                 .get_memory(&mut store, "memory")
-                .ok_or_else(|| VmError::MissingImport {
-                    module: "contract".to_string(),
+                .ok_or_else(|| VmError::MissingExport {
                     name: "memory".to_string(),
                 })?;
         let entry = instance
-            .get_typed_func::<(i32, i32), i32>(&mut store, "invoke")
-            .map_err(|e| VmError::MissingImport {
-                module: "contract".to_string(),
-                name: e.to_string(),
-            })?;
+            .get_export(&mut store, "invoke")
+            .and_then(Extern::into_func)
+            .ok_or_else(|| VmError::MissingExport {
+                name: "invoke".to_string(),
+            })?
+            .typed::<(i32, i32), i32>(&mut store)
+            .map_err(|e| VmError::Instantiation(e.to_string()))?;
         memory
             .write(&mut store, INPUT_PTR as usize, input)
             .map_err(|_| VmError::MemoryBounds {
@@ -791,6 +791,7 @@ fn error_class(error: &VmError) -> &'static str {
     match error {
         VmError::InvalidBytecode(_) => "InvalidBytecode",
         VmError::MissingImport { .. } => "MissingImport",
+        VmError::MissingExport { .. } => "MissingExport",
         VmError::Instantiation(_) => "Instantiation",
         VmError::Invoke { .. } => "Invoke",
         VmError::ContractRevert => "ContractRevert",

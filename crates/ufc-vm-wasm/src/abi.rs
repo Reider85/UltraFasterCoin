@@ -92,8 +92,7 @@ pub(crate) fn memory(caller: &Caller<'_, HostCtx<'_>>) -> Result<Memory, VmError
     caller
         .get_export("memory")
         .and_then(Extern::into_memory)
-        .ok_or_else(|| VmError::MissingImport {
-            module: "contract".to_string(),
+        .ok_or_else(|| VmError::MissingExport {
             name: "memory".to_string(),
         })
 }

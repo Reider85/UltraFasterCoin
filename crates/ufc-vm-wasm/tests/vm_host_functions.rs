@@ -345,28 +345,31 @@ fn invalid_bytecode_missing_exports_and_limits_are_typed_errors() {
         .unwrap_err();
     assert!(matches!(invalid, VmError::InvalidBytecode(_)));
 
+    // BF-20: отсутствие экспорта контракта — MissingExport, а не MissingImport.
     let no_entry = wat::parse_str("(module (memory (export \"memory\") 1))").unwrap();
+    let no_entry_err = executor
+        .execute(&mut host, &no_entry, &[], &params())
+        .unwrap_err();
     assert_eq!(
-        executor
-            .execute(&mut host, &no_entry, &[], &params())
-            .unwrap_err(),
-        VmError::MissingImport {
-            module: "contract".to_string(),
+        no_entry_err,
+        VmError::MissingExport {
             name: "invoke".to_string(),
         }
     );
+    assert_eq!(no_entry_err.to_string(), "missing export: invoke");
 
     let no_memory =
         wat::parse_str("(module (func (export \"invoke\") (result i32) (i32.const 1)))").unwrap();
+    let no_memory_err = executor
+        .execute(&mut host, &no_memory, &[], &params())
+        .unwrap_err();
     assert_eq!(
-        executor
-            .execute(&mut host, &no_memory, &[], &params())
-            .unwrap_err(),
-        VmError::MissingImport {
-            module: "contract".to_string(),
+        no_memory_err,
+        VmError::MissingExport {
             name: "memory".to_string(),
         }
     );
+    assert_eq!(no_memory_err.to_string(), "missing export: memory");
 
     let too_big = vec![0u8; MAX_CODE_LEN + 1];
     assert_eq!(

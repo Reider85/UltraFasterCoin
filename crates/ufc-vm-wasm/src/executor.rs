@@ -73,8 +73,7 @@ impl WasmExecutor {
         let entry = instance
             .get_export(&store, entry_name)
             .and_then(Extern::into_func)
-            .ok_or_else(|| VmError::MissingImport {
-                module: "contract".to_string(),
+            .ok_or_else(|| VmError::MissingExport {
                 name: entry_name.to_string(),
             })?;
         Self::contract_memory(&store, &instance)?;
@@ -91,8 +90,7 @@ impl WasmExecutor {
         instance
             .get_export(store, "memory")
             .and_then(Extern::into_memory)
-            .ok_or_else(|| VmError::MissingImport {
-                module: "contract".to_string(),
+            .ok_or_else(|| VmError::MissingExport {
                 name: "memory".to_string(),
             })
     }
