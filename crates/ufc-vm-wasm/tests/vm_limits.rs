@@ -249,6 +249,38 @@ fn depth_limit_is_typed_error_at_boundary() {
     );
 }
 
+/// BF-17: при нехватке gas непосредственно у границы depth срабатывает
+/// упреждающее списание веса `call` (до входа в кадр 1024), поэтому ошибка —
+/// `OutOfGas`, а не `DepthLimitExceeded`, и буферизованная запись откатывается.
+#[test]
+fn out_of_gas_at_depth_limit_boundary_reverts_effects() {
+    let executor = WasmExecutor::new();
+    let mut host = LimitsHost::new(&executor);
+    // storage_write (200) проходит, а упреждающее списание call (700) — нет.
+    let gas_limit = 850;
+    let error = executor
+        .execute(
+            &mut host,
+            &fixture("write_then_call"),
+            &CONTRACT,
+            &params(gas_limit, MAX_CALL_DEPTH - 1),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(error, VmError::OutOfGas { .. }),
+        "gas exhausted at the depth boundary must be OutOfGas, not DepthLimitExceeded: {error}"
+    );
+    assert!(
+        host.max_depth < MAX_CALL_DEPTH,
+        "the depth-1024 frame must not be entered"
+    );
+    assert!(
+        host.storage.is_empty(),
+        "buffered write of the frame must be reverted"
+    );
+    assert!(host.logs.is_empty());
+}
+
 #[test]
 fn reentrant_call_is_gas_limited_without_panicking() {
     let executor = WasmExecutor::new();

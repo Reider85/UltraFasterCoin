@@ -68,7 +68,9 @@ TODO(ADR-0015 amendment): форматы входа/выхода, лимиты
   (`ufc-core/economics.rs`, P1-09). OutOfGas → полный revert кадра; при любом другом
   провале кадра `Executor::execute_with_failure` отдаёт фактический расход
    через `VmFailure.gas_used` (BF-11), а `execute` сохраняет прежний
-   `Result<ExecutionOutcome, VmError>`.
+   `Result<ExecutionOutcome, VmError>`. У границы `MAX_CALL_DEPTH`: явный вход
+   в кадр 1024 даёт `DepthLimitExceeded`, а исчерпание gas в кадре 1023 на
+   упреждающем списании веса `call` — `OutOfGas` с полным откатом (BF-17).
 - Ни wall-clock, ни RNG, ни I/O в консенсусном пути.
 
 ## Честный статус (инвариант #29)
@@ -120,11 +122,12 @@ relaxed-SIMD- и memory64-кода (`tests/fixtures/*_rejected.wat`); golden
 входы) и fixture `precompile_call.wat` (вызов всех 6 из WASM-контракта).
 `tests/gas_metering.rs` (P1-05): golden `tests/golden/gas.json` с фиксированными
 `gas_used`, proptest детерминизма, OutOfGas в инструкции/host-функции/вложенном
-вызове, рекурсивные вызовы, передача gas в callee; `gas_left_value.wat`,
-`write_then_hash.wat`, `write_then_call.wat`.
+вызове, рекурсивные вызовы, передача gas в callee, OutOfGas на границе depth
+(BF-17); `gas_left_value.wat`, `write_then_hash.wat`, `write_then_call.wat`.
 `tests/vm_limits.rs` (P1-06): golden `tests/golden/vm_limits.json`,
 типизированные лимиты (код/storage/глубина), EIP-150-ограничение рекурсии,
-WASM-trap при арифметическом overflow и делении на ноль, checked-арифметика
+OutOfGas на границе глубины (BF-17), WASM-trap при арифметическом overflow
+и делении на ноль, checked-арифметика
 без паник; фикстуры `code_too_large.wat`, `storage_limit.wat`,
 `reentrant_call.wat`, `arith_overflow.wat`, `arith_div_zero.wat`.
 `tests/json_abi.rs` (P1-07): golden `tests/golden/abi.json` (ABI JSON →

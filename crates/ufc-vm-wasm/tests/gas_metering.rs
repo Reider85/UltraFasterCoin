@@ -70,6 +70,7 @@ struct GasHost<'a> {
     inner_gas_used: Vec<u64>,
     depth: usize,
     max_depth: usize,
+    max_call_depth: u32,
     recursive_input: Option<Vec<u8>>,
 }
 
@@ -94,6 +95,7 @@ impl<'a> GasHost<'a> {
             inner_gas_used: Vec::new(),
             depth: 0,
             max_depth: 0,
+            max_call_depth: 0,
             recursive_input: None,
         }
     }
@@ -145,6 +147,7 @@ impl Host for GasHost<'_> {
     fn call(&mut self, request: CallRequest) -> Result<CallOutcome, HostError> {
         self.depth += 1;
         self.max_depth = self.max_depth.max(self.depth);
+        self.max_call_depth = self.max_call_depth.max(request.call_depth);
         let gas_limit = self.inner_gas_override.unwrap_or(request.gas_limit);
         let inner_input = self.recursive_input.clone().unwrap_or(request.input);
         let inner_code = match self.codes.get(&request.callee).cloned() {
@@ -325,6 +328,47 @@ fn recursive_calls_exhaust_gas_without_panicking() {
         host.max_depth < usize::try_from(MAX_CALL_DEPTH).unwrap_or(usize::MAX),
         "gas must run out before the depth limit"
     );
+}
+
+/// BF-17: gas исчерпывается в кадре непосредственно у границы depth
+/// (`MAX_CALL_DEPTH - 1`): упреждающее списание веса `call` даёт `OutOfGas`,
+/// а не `DepthLimitExceeded`, и откатывает буферизованную запись (P1-05, треб. 6).
+#[test]
+fn out_of_gas_at_depth_limit_boundary_reverts_effects() {
+    let executor = WasmExecutor::new();
+    let mut input = CONTRACT.to_vec();
+    input.extend_from_slice(&CONTRACT);
+
+    // Бюджет подобран так, чтобы внешний кадр (глубина MAX_CALL_DEPTH - 2)
+    // успел сделать EIP-150-вызов в кадр MAX_CALL_DEPTH - 1, а в нём не
+    // хватило gas на упреждающее списание веса `call` до входа в глубину 1024.
+    for gas_limit in (1_700..=2_100).step_by(10) {
+        let mut host = GasHost::new(&executor);
+        host.codes.insert(CONTRACT, code("call_contract"));
+        host.recursive_input = Some(input.clone());
+        let result = executor.execute(
+            &mut host,
+            &code("write_then_call"),
+            &input,
+            &params(gas_limit, MAX_CALL_DEPTH - 2),
+        );
+        match result {
+            Err(VmError::OutOfGas { limit, used }) if host.max_call_depth == MAX_CALL_DEPTH - 1 => {
+                assert_eq!(limit, gas_limit);
+                assert!(used <= limit);
+                assert!(
+                    host.storage.is_empty(),
+                    "buffered write of the outer frame must be reverted"
+                );
+                assert!(host.logs.is_empty());
+                return;
+            }
+            Err(VmError::OutOfGas { .. }) => continue,
+            Err(other) => panic!("unexpected error at {gas_limit}: {other}"),
+            Ok(_) => continue,
+        }
+    }
+    panic!("no gas limit in the probe range triggered OutOfGas at the depth boundary");
 }
 
 #[test]

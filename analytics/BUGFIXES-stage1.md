@@ -280,13 +280,21 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   `BLOCK_GAS_LIMIT = 30_000_000`). Чек #6 `analytics/stage1_dod_audit.md`
   снят из FAIL в OK; статусы `UFC-023`/`UFC-030` не меняются.
 
-### BF-17 — Тест-гэп: OutOfGas на границе depth limit
+### BF-17 — Тест-гэп: OutOfGas на границе depth limit ✅ FIXED
 - **Файлы:** `crates/ufc-vm-wasm/tests/vm_limits.rs:236-250` (depth с избытком
   gas), `tests/gas_metering.rs:315-328` (gas кончается раньше depth)
 - **Промпт:** P1-05, треб. 6 («где gas исчерпан… при depth limit»)
-- **Фикс:** тест, где gas-бюджет подобран так, чтобы фрейм на глубине ~1024
-  получил OutOfGas ровно у границы depth; assert `OutOfGas`, а не
-  `DepthLimitExceeded`, эффекты откачены.
+- **Фикс:** добавлены два регрессионных теста
+  `out_of_gas_at_depth_limit_boundary_reverts_effects` в `tests/vm_limits.rs`
+  (старт на глубине `MAX_CALL_DEPTH - 1`, бюджет 850: `storage_write` проходит,
+  а упреждающее списание веса `call = 700` даёт `OutOfGas` до входа в кадр 1024)
+  и `tests/gas_metering.rs` (старт на `MAX_CALL_DEPTH - 2`, подбор бюджета в
+  1700..2100, чтобы EIP-150-вызов достиг кадра `MAX_CALL_DEPTH - 1` и погиб
+  там от `OutOfGas`). Оба проверяют `OutOfGas`, а не `DepthLimitExceeded`, и
+  полный откат буферизованной записи/логов. Консенсусный код не меняется:
+  при избытке gas вызов кадра 1024 даёт `DepthLimitExceeded` → `ContractRevert`
+  (см. BF-19 об отсутствии резервирования nested-call gas); BF-17 закрывает
+  именно граничный сценарий исчерпания gas.
 
 ### BF-18 — Пропертест на порядок ops без дублирования ключей
 - **Файл:** `crates/ufc-core/tests/state_proptest.rs:90-135`
