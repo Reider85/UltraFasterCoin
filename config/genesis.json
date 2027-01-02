@@ -5,5 +5,7 @@
     { "address": "tufc1bob", "amount": 400000000 }
   ],
   "pre_mint_cap": 1000000000,
-  "tail_emission_bps": 60
+  "tail_emission_bps": 60,
+  "epochs_per_year": 365,
+  "min_relay_fee_base": 1
 }

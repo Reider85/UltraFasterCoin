@@ -87,6 +87,8 @@ fn regtest(account: &Account, amount: u128) -> RegtestExecutor {
         }],
         pre_mint_cap: 1_000_000_000,
         tail_emission_bps: 60,
+        epochs_per_year: 365,
+        min_relay_fee_base: 1,
     };
     RegtestExecutor::from_genesis(&genesis).expect("from genesis")
 }
@@ -454,6 +456,8 @@ fn stake_withdraw_rejects_non_owner() {
         ],
         pre_mint_cap: 1_000_000_000,
         tail_emission_bps: 60,
+        epochs_per_year: 365,
+        min_relay_fee_base: 1,
     };
     let mut executor = RegtestExecutor::from_genesis(&genesis).expect("from genesis");
 

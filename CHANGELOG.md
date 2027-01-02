@@ -54,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   устаревшие ссылки на `BLOCK_GAS_LIMIT_PLACEHOLDER = 0` в
   `analytics/ECONOMICS.md` / `ECONOMICS_RUS.md` на фактический
   `BLOCK_GAS_LIMIT = 30_000_000`.
+- Genesis-параметры фазы 0 (BF-22, UFC-035): `epochs_per_year` и
+   `min_relay_fee_base` перенесены из констант `ufc-core/economics.rs` в
+   consensus-поля `Genesis` / `config/genesis*.json`; обновлены канонические
+   хэши генезиса и golden `serialization.json`.
 
 ## [0.2.0] — core + VM + state — 2026-12-23
 

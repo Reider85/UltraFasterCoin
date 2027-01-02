@@ -44,9 +44,18 @@ fn arb_genesis() -> impl Strategy<Value = Genesis> {
         ),
         arb_u128(),
         any::<u16>(),
+        any::<u64>(),
+        arb_u128(),
     )
         .prop_map(
-            |(chain_id, allocations, pre_mint_cap, tail_emission_bps)| Genesis {
+            |(
+                chain_id,
+                allocations,
+                pre_mint_cap,
+                tail_emission_bps,
+                epochs_per_year,
+                min_relay_fee_base,
+            )| Genesis {
                 format_version: FORMAT_VERSION,
                 chain_id,
                 allocations: allocations
@@ -55,6 +64,8 @@ fn arb_genesis() -> impl Strategy<Value = Genesis> {
                     .collect(),
                 pre_mint_cap,
                 tail_emission_bps,
+                epochs_per_year,
+                min_relay_fee_base,
             },
         )
 }

@@ -41,6 +41,8 @@ fn genesis_fixture_has_expected_testnet_parameters() {
     assert_eq!(genesis.chain_id, 2);
     assert_eq!(genesis.tail_emission_bps, 60);
     assert_eq!(genesis.pre_mint_cap, 1_000_000_000);
+    assert_eq!(genesis.epochs_per_year, 365);
+    assert_eq!(genesis.min_relay_fee_base, 1);
     assert_eq!(genesis.allocations.len(), 2);
 }
 
@@ -74,6 +76,8 @@ fn regtest_fixture_has_expected_regtest_parameters() {
     assert_eq!(genesis.chain_id, 3);
     assert_eq!(genesis.tail_emission_bps, 60);
     assert_eq!(genesis.pre_mint_cap, 1_000_000_000);
+    assert_eq!(genesis.epochs_per_year, 365);
+    assert_eq!(genesis.min_relay_fee_base, 1);
     assert_eq!(genesis.allocations.len(), 2);
     assert!(genesis
         .allocations

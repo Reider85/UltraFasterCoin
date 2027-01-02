@@ -22,6 +22,8 @@ struct GenesisConfig {
     allocations: Vec<AllocationConfig>,
     pre_mint_cap: u64,
     tail_emission_bps: u16,
+    epochs_per_year: u64,
+    min_relay_fee_base: u128,
 }
 
 #[derive(Debug, Deserialize)]
@@ -50,6 +52,8 @@ pub fn build_genesis(json: &str) -> Result<Genesis, Error> {
         allocations,
         pre_mint_cap: u128::from(config.pre_mint_cap),
         tail_emission_bps: config.tail_emission_bps,
+        epochs_per_year: config.epochs_per_year,
+        min_relay_fee_base: config.min_relay_fee_base,
     })
 }
 

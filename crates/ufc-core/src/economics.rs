@@ -1,8 +1,9 @@
 //! Экономика Stage 1 — контур фазы 0 (чистые функции, 0 I/O; ADR-0019).
 //!
 //! ARCHITECT §3.15/§7.2: до шардов — фиксированный block gas limit и
-//! `min_relay_fee`; tail emission 0.6%/год вычисляется из параметров
-//! детерминированного генезиса (P0-05), без дублирования хардкодом.
+//! `min_relay_fee`; tail emission 0.6%/год, epochs/год и `min_relay_fee_base`
+//! вычисляются из параметров детерминированного генезиса (P0-05, BF-22),
+//! без дублирования хардкодом.
 //! Полная модель (EIP-1559-аналог per shard, multidim fees, staking) —
 //! Stage 6 (UFC-103..107), здесь представлена честной typed-заглушкой
 //! (инвариант #29).
@@ -16,16 +17,9 @@ use crate::serialize::Genesis;
 /// изменение — consensus-изменение (UFIP + activation epoch, инв. 22).
 pub const BLOCK_GAS_LIMIT: u64 = 30_000_000;
 
-/// TODO(ADR-0019 amendment): фиксированный `min_relay_fee` фазы 0 —
-/// минимальная цена одной единицы gas в базисных единицах (защита от спама,
-/// threat 18).
-pub const MIN_RELAY_FEE: u128 = 1;
-
-/// Число эпох в году. ARCHITECT §3.5 фиксирует epoch = фикс. число
-/// DAG-раундов («например, 1 день»); точная длительность эпохи в ADR/генезисе
-/// не зафиксирована.
-/// TODO(ADR-0019 amendment): зафиксировать epochs/год (genesis или UFIP).
-pub const EPOCHS_PER_YEAR: u64 = 365;
+// `min_relay_fee` фазы 0 и epochs/год задаются consensus-полями генезиса
+// `Genesis::min_relay_fee_base` и `Genesis::epochs_per_year` (BF-22; формат
+// эпохи — ARCHITECT §3.5, защита от спама — threat 18).
 
 /// Эпоха генезиса: награда за блок в эпохе 0 равна 0.
 pub const GENESIS_EPOCH: u64 = 0;
@@ -87,10 +81,16 @@ pub fn annual_tail_emission(genesis: &Genesis) -> Result<u128, EconomicsError> {
         })
 }
 
-/// Tail emission на одну эпоху: `annual_tail_emission / EPOCHS_PER_YEAR`.
+/// Tail emission на одну эпоху: `annual_tail_emission / genesis.epochs_per_year`
+/// (BF-22).
 pub fn epoch_tail_emission(genesis: &Genesis) -> Result<u128, EconomicsError> {
+    if genesis.epochs_per_year == 0 {
+        return Err(EconomicsError::InvalidGenesisParameter {
+            field: "epochs_per_year",
+        });
+    }
     annual_tail_emission(genesis)?
-        .checked_div(u128::from(EPOCHS_PER_YEAR))
+        .checked_div(u128::from(genesis.epochs_per_year))
         .ok_or(EconomicsError::ArithmeticOverflow {
             field: "epoch_tail_emission",
         })
@@ -116,10 +116,11 @@ pub fn block_reward_at_epoch(
     epoch_tail_emission(genesis)
 }
 
-/// Минимальная комиссия за `gas_used` в фазе 0 (`gas_used * MIN_RELAY_FEE`).
-pub fn min_fee_for_gas(gas_used: u64) -> Result<u128, EconomicsError> {
+/// Минимальная комиссия за `gas_used` в фазе 0
+/// (`gas_used * genesis.min_relay_fee_base`, BF-22).
+pub fn min_fee_for_gas(gas_used: u64, genesis: &Genesis) -> Result<u128, EconomicsError> {
     u128::from(gas_used)
-        .checked_mul(MIN_RELAY_FEE)
+        .checked_mul(genesis.min_relay_fee_base)
         .ok_or(EconomicsError::ArithmeticOverflow {
             field: "min_fee_for_gas",
         })

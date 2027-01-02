@@ -139,6 +139,10 @@ pub struct Genesis {
     pub pre_mint_cap: u128,
     /// Tail emission в базисных пунктах (0.6% = 60 bps/год).
     pub tail_emission_bps: u16,
+    /// Число эпох в году (консенсус-параметр фазы 0, BF-22).
+    pub epochs_per_year: u64,
+    /// Минимальная цена единицы gas в базисных единицах (BF-22).
+    pub min_relay_fee_base: u128,
 }
 
 #[derive(Default)]
@@ -333,6 +337,8 @@ pub fn encode_genesis(genesis: &Genesis) -> Vec<u8> {
     }
     writer.u128(genesis.pre_mint_cap);
     writer.u16(genesis.tail_emission_bps);
+    writer.u64(genesis.epochs_per_year);
+    writer.u128(genesis.min_relay_fee_base);
     writer.out
 }
 
@@ -358,6 +364,8 @@ pub fn decode_genesis(bytes: &[u8]) -> Result<Genesis, SerializeError> {
     }
     let pre_mint_cap = reader.u128("pre_mint_cap")?;
     let tail_emission_bps = reader.u16("tail_emission_bps")?;
+    let epochs_per_year = reader.u64("epochs_per_year")?;
+    let min_relay_fee_base = reader.u128("min_relay_fee_base")?;
     reader.finish()?;
 
     Ok(Genesis {
@@ -366,6 +374,8 @@ pub fn decode_genesis(bytes: &[u8]) -> Result<Genesis, SerializeError> {
         allocations,
         pre_mint_cap,
         tail_emission_bps,
+        epochs_per_year,
+        min_relay_fee_base,
     })
 }
 

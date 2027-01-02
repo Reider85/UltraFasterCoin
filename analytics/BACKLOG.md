@@ -318,12 +318,13 @@ receipts — Stage 4. Производные параметры, не зафик
 константы с `TODO(ADR-xxxx amendment)` (правило 10 P1-00).
 
 Сверка P1-09 (нового UFC ID не вводит): `ufc-core/src/economics.rs` фиксирует
-контур фазы 0 (ADR-0019) — `BLOCK_GAS_LIMIT = 30_000_000`, `MIN_RELAY_FEE = 1`,
-`EPOCHS_PER_YEAR = 365` (все с `TODO(ADR-0019 amendment)`), `check_block_gas`
+контур фазы 0 (ADR-0019) — `BLOCK_GAS_LIMIT = 30_000_000`
+(`TODO(ADR-0019 amendment)`), а `min_relay_fee_base = 1` и `epochs_per_year = 365`
+задаются consensus-полями генезиса (BF-22), `check_block_gas`
 (инвариант #12 в контуре), `annual_tail_emission` и `block_reward_at_epoch`
 из параметров генезиса: до достижения `pre_mint_cap` предложением награда 0,
-после — `floor(cap * tail_emission_bps / 10_000 / EPOCHS_PER_YEAR)` (fixture:
-1_000_000_000 × 60 bps / 365 = 16_438 за эпоху), checked-арифметика без паник.
+после — `floor(cap * tail_emission_bps / 10_000 / genesis.epochs_per_year)`
+(fixture: 1_000_000_000 × 60 bps / 365 = 16_438 за эпоху), checked-арифметика без паник.
 `ufc-core/src/governance.rs` (ADR-0012, инвариант #22): `INITIAL_CONSENSUS_VERSION
 = 1`, `Ufip { id, hash, activation_epoch, description }`, `BlockVersion`,
 `consensus_version_at_epoch`, `valid_version_for_epoch` (версия меняется только
@@ -395,6 +396,8 @@ unapply/apply roundtrip на `State` и `RegtestExecutor`. `CHANGELOG.md`:
 Сверка BF-20 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-028): в `crates/ufc-core/src/vm_traits.rs` добавлен `VmError::MissingExport { name }` (`#[error("missing export: {name}")]`), а `MissingImport { module, name }` сохранён для подлинно отсутствующих host-импортов; `executor.rs` (`invoke`, `memory`) и `abi.rs::memory` теперь репортят `MissingExport` вместо `MissingImport { module: "contract" }`. Reference-исполнитель wasmtime в `tests/differential.rs` приведён к той же семантике (отсутствующий экспорт → `MissingExport`, несовпадение сигнатуры → `Instantiation`), в `error_class` добавлен класс `MissingExport`; в `tests/vm_host_functions.rs` обновлены ожидания и проверен `Display` (`missing export: invoke` / `memory`). Консенсусные байты, golden-векторы и статус `UFC-028` (`DONE (P1-03)`) не меняются.
 
 Сверка BF-21 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-034): в `crates/ufc-core/src/serialize.rs` добавлен `SerializeError::LogCountOverflow` и хелпер `receipt_log_count`, заменяющий `u32::try_from(len).unwrap_or(u32::MAX)`; `encode_receipt` и `receipt_hash` стали fail-typed (`Result<_, SerializeError>`), без молчаливого усечения счётчика логов. Обновлены вызывающие тесты (`ufc-core/tests/{tx_types,witness_v2}.rs`, `ufc-node/tests/tx_execution.rs`), добавлены юнит-тесты на переполнение `u32` (`u32::MAX` / `u32::MAX + 1` / `usize::MAX`), `Display` и roundtrip на границе `MAX_RECEIPT_LOGS`. Decode-сторона по-прежнему ограничена `MAX_RECEIPT_LOGS = 32`; консенсусные байты, golden-векторы и статус `UFC-034` (`DONE (P1-08)`) не меняются.
+
+Сверка BF-22 (фикс по аудиту `analytics/BUGFIXES-stage1.md`; новых UFC ID не вводится — UFC-035): выполнено требование P1-09 «параметры — из Genesis, без дублирования хардкодом» — константы `EPOCHS_PER_YEAR` и `MIN_RELAY_FEE` удалены из `crates/ufc-core/src/economics.rs`; в `Genesis` (`crates/ufc-core/src/serialize.rs`) добавлены consensus-поля `epochs_per_year: u64` и `min_relay_fee_base: u128` (канонический порядок — после `tail_emission_bps`), в `config/genesis.json` и `config/genesis.regtest.json` зафиксированы значения 365 и 1. `epoch_tail_emission` делит на `genesis.epochs_per_year` (0 → `EconomicsError::InvalidGenesisParameter { field: "epochs_per_year" }`), `min_fee_for_gas(gas_used, genesis)` умножает на `genesis.min_relay_fee_base` с checked-арифметикой; `BLOCK_GAS_LIMIT` остаётся константой с `TODO(ADR-0019 amendment)` (вне скоупа BF-22). Легитимно пересчитаны канонические хэши генезиса (`EXPECTED_GENESIS_HASH`, `EXPECTED_REGTEST_GENESIS_HASH`) и golden `crates/ufc-core/tests/golden/serialization.json`; кодировки tx/witness/receipt и статус `UFC-035` (`DONE (P1-09)`) не меняются. Добавлены тесты на genesis-параметры, нулевой `epochs_per_year`, нестандартные значения и overflow `min_fee_for_gas`.
 
 Явные переносы DoD Этапа 1 (инвариант #29, Honesty):
 - «Fuzzing: 0 crashes за 7 дней на новых targets» — заменено фактически

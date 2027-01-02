@@ -74,6 +74,8 @@ fn fixture_genesis(alice: &Account, amount: u128) -> Genesis {
         }],
         pre_mint_cap: 1_000_000_000,
         tail_emission_bps: 60,
+        epochs_per_year: 365,
+        min_relay_fee_base: 1,
     }
 }
 

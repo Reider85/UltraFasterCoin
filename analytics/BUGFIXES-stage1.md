@@ -357,13 +357,23 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   добавлены юнит-тесты на границу `u32::MAX`, `Display` ошибки и roundtrip на
   границе `MAX_RECEIPT_LOGS`. Golden-векторы и consensus-байты не меняются.
 
-### BF-22 — EPOCHS_PER_YEAR / MIN_RELAY_FEE не из genesis
+### BF-22 — EPOCHS_PER_YEAR / MIN_RELAY_FEE не из genesis ✅ FIXED
 - `crates/ufc-core/src/economics.rs:22,28` — захардкожены с `TODO(ADR-0019
   amendment)`. Промпт P1-09 треб. 1 требовал «epochs/год из genesis fixture
   P0-05», но в `config/genesis.json` поля нет. Фикс: добавить поля
   `epochs_per_year` и `min_relay_fee_base` в genesis fixture (это
   consensus-параметр — через genesis правильнее, чем константа) и читать из
   него; либо оставить TODO, но зафиксировать отклонение в BACKLOG UFC-035.
+- **Фикс:** константы `EPOCHS_PER_YEAR`/`MIN_RELAY_FEE` удалены; в `Genesis`
+  добавлены `epochs_per_year: u64` и `min_relay_fee_base: u128` с канонической
+  кодировкой после `tail_emission_bps`, в обе genesis-фикстуры добавлены
+  значения 365 и 1; `epoch_tail_emission` и `min_fee_for_gas(gas_used, genesis)`
+  читают параметры из генезиса (0 эпох → `InvalidGenesisParameter`,
+  checked-арифметика без паник). Пересчитаны `EXPECTED_GENESIS_HASH`,
+  `EXPECTED_REGTEST_GENESIS_HASH` и golden `serialization.json`; добавлены
+  регрессионные тесты на genesis-параметры и границы. `BLOCK_GAS_LIMIT`
+  остаётся константой с `TODO(ADR-0019 amendment)`; статус `UFC-035`
+  (`DONE (P1-09)`) не меняется.
 
 ### BF-23 — Прямой blake3 вне хэш-трейта на consensus-пути
 - `crates/ufc-core/src/serialize.rs:370-385` (txid, genesis_hash), `:598-600`
