@@ -5,6 +5,7 @@
 //! ширины, переменные длины — явный `u32 length-prefix`, ошибки типизированы.
 //! `serde`/`serde_json` здесь не используются. См. ARCHITECT.md §3.1.
 
+use crate::state::{Blake3Hasher, StateHasher};
 use thiserror::Error;
 
 /// Версия формата канонической кодировки.
@@ -379,9 +380,10 @@ pub fn decode_genesis(bytes: &[u8]) -> Result<Genesis, SerializeError> {
     })
 }
 
-/// `txid = blake3(canonical_bytes)` (инвариант #11).
+/// `txid = Blake3Hasher::hash(canonical_bytes)` (инвариант #11; ADR-0008
+/// Amendment 1: L1-идентификатор остаётся blake3 и при Poseidon-SMT amendment).
 pub fn txid(canonical_bytes: &[u8]) -> [u8; 32] {
-    *blake3::hash(canonical_bytes).as_bytes()
+    <Blake3Hasher as StateHasher>::hash(canonical_bytes)
 }
 
 /// Канонические байты, которые подписываются EOA (инвариант #11): конверт
@@ -392,9 +394,10 @@ pub fn signed_bytes(tx: &Transaction) -> Vec<u8> {
     encode_transaction(&unsigned)
 }
 
-/// `genesis_hash = blake3(canonical_bytes)` (инвариант #10).
+/// `genesis_hash = Blake3Hasher::hash(canonical_bytes)` (инвариант #10;
+/// ADR-0008 Amendment 1: L1-идентификатор остаётся blake3).
 pub fn genesis_hash(canonical_bytes: &[u8]) -> [u8; 32] {
-    *blake3::hash(canonical_bytes).as_bytes()
+    <Blake3Hasher as StateHasher>::hash(canonical_bytes)
 }
 
 /// Максимальная длина значения storage-слота (одно 32-байтовое слово).
@@ -611,7 +614,9 @@ pub fn encode_receipt(receipt: &Receipt) -> Result<Vec<u8>, SerializeError> {
     Ok(writer.out)
 }
 
-/// `receipt_hash = blake3(канонические байты receipt)` (инвариант #13).
+/// `receipt_hash = Blake3Hasher::hash(канонические байты receipt)`
+/// (инвариант #13, ADR-0008 Amendment 1). Вычисляется через [`txid`], то есть
+/// через тот же хэш-трейт, что и остальные L1-идентификаторы.
 /// Используется как доказательство иммутабельности: receipt создаётся один раз
 /// и никогда не мутирует.
 pub fn receipt_hash(receipt: &Receipt) -> Result<[u8; 32], SerializeError> {

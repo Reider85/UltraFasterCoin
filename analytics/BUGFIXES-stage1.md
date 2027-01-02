@@ -375,12 +375,23 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   остаётся константой с `TODO(ADR-0019 amendment)`; статус `UFC-035`
   (`DONE (P1-09)`) не меняется.
 
-### BF-23 — Прямой blake3 вне хэш-трейта на consensus-пути
+### BF-23 — Прямой blake3 вне хэш-трейта на consensus-пути ✅ FIXED
 - `crates/ufc-core/src/serialize.rs:370-385` (txid, genesis_hash), `:598-600`
   (receipt_hash). Цель хэш-трейта P1-01 — готовность к Poseidon-амендменту;
   txid/receipt_hash выпадают из этой абстракции. Фикс: параметризовать через
   `StateHasher`/общий `Hasher`-трейт или явно задокументировать в ADR-0008
   amendment, что txid/receipt_hash остаются blake3 даже при Poseidon-SMT.
+- **Фикс:** `txid`, `genesis_hash` (`serialize.rs`) и `account_key`
+  (`tx_types.rs`) переведены на `<Blake3Hasher as StateHasher>::hash(...)`;
+  `receipt_hash` уже делегирует в `txid`. Прямой `blake3::hash` в `ufc-core`
+  остался только в `impl StateHasher for Blake3Hasher` (`state.rs`). Добавлен
+  **ADR-0008 Amendment 1**: `StateHasher` — единый хэш-трейт consensus-пути;
+  L1-идентификаторы (`txid`, `genesis_hash`, `receipt_hash`, `account_key`)
+  остаются `Blake3Hasher` (blake3) даже при Poseidon-SMT amendment для
+  rollup-пути, смена L1-хэша — UFIP + activation epoch. Регрессионный тест
+  `crates/ufc-core/tests/hash_trait.rs` проверяет независимый вектор
+  BLAKE3("abc") для L1-идентификаторов и границу абстракции на альтернативном
+  `StateHasher`. Канонические байты, golden-векторы и статусы UFC не меняются.
 
 ### BF-24 — Мёртвая ветка `COMPARE_GAS_USED` в differential-тесте
 - `crates/ufc-vm-wasm/tests/differential.rs:34-36, 1192-1198` — `const false`

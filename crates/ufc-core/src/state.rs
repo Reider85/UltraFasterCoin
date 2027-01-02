@@ -1,7 +1,9 @@
 //! Чистое состояние: Sparse Merkle Tree и применение блоков (ARCHITECT §3.2, ADR-0008).
 //!
 //! Все функции чистые: исходное состояние не мутируется, I/O отсутствует.
-//! Хэш-функция вынесена за трейт `StateHasher`; формат узлов фиксирован в
+//! Единая хэш-функция consensus-пути вынесена за трейт `StateHasher`:
+//! через него вычисляются и узлы SMT, и L1-идентификаторы (`txid`,
+//! `genesis_hash`, `receipt_hash`, `account_key`). Формат узлов фиксирован в
 //! `serialize::NodeWire` и не меняется при смене хэшера (ADR-0008 amendment).
 
 use crate::serialize::{self, AccountWire, NodeWire, Receipt, SerializeError, FORMAT_VERSION};
@@ -23,13 +25,15 @@ pub const EMPTY_HASH: Hash = [0u8; 32];
 /// Число уровней SMT (256-битные ключи).
 pub const DEPTH: usize = 256;
 
-/// Хэш-функция состояния; смена реализации — ADR-0008 amendment, не смена формата.
+/// Единый хэш-трейт consensus-пути: узлы SMT и 256-битные L1-идентификаторы.
+/// Смена реализации для rollup-SMT — ADR-0008 amendment, не смена формата;
+/// L1-идентификаторы остаются на `Blake3Hasher` (ADR-0008 Amendment 1).
 pub trait StateHasher {
-    /// Хэширует канонические байты узла.
+    /// Хэширует канонические байты (узла SMT или L1-структуры).
     fn hash(bytes: &[u8]) -> Hash;
 }
 
-/// Хэшер blake3 по ADR-0006/0008.
+/// Хэшер blake3 по ADR-0006/0008; нормативная реализация для L1-консенсуса.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Blake3Hasher;
 

@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
    `min_relay_fee_base` перенесены из констант `ufc-core/economics.rs` в
    consensus-поля `Genesis` / `config/genesis*.json`; обновлены канонические
    хэши генезиса и golden `serialization.json`.
+- ADR-0008 Amendment 1 (BF-23): `txid`, `genesis_hash`, `receipt_hash` и
+   `account_key` в `ufc-core` переведены на единый хэш-трейт `StateHasher`
+   (`Blake3Hasher`); зафиксировано, что L1-идентификаторы остаются blake3 даже
+   при Poseidon-SMT amendment для rollup-пути. Consensus-байты не меняются.
 
 ## [0.2.0] — core + VM + state — 2026-12-23
 

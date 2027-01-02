@@ -11,6 +11,7 @@ use crate::serialize::{
     MAX_PAYLOAD_LEN, TX_TYPE_BLOB, TX_TYPE_CALL, TX_TYPE_CREATE, TX_TYPE_STAKE_DEPOSIT,
     TX_TYPE_STAKE_WITHDRAW, TX_TYPE_TRANSFER,
 };
+use crate::state::{Blake3Hasher, StateHasher};
 
 /// Полезная нагрузка транзакции Stage 1.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,10 +153,11 @@ pub fn decode_tx_payload(tx_type: u8, bytes: &[u8]) -> Result<TxPayload, Seriali
     Ok(payload)
 }
 
-/// TODO(ADR-0006/0008 amendment): отображение адреса (bech32/pubkey) в
-/// 256-битный ключ SMT зафиксировано детерминированным `blake3` (без I/O).
+/// Отображение адреса (bech32/pubkey) в 256-битный ключ SMT через
+/// [`StateHasher`]; `Blake3Hasher` зафиксирован для L1 (ADR-0008 Amendment 1).
+/// TODO(ADR-0006 amendment): зафиксировать схему адреса в ADR.
 pub fn account_key(address_bytes: &[u8]) -> [u8; 32] {
-    *blake3::hash(address_bytes).as_bytes()
+    <Blake3Hasher as StateHasher>::hash(address_bytes)
 }
 
 /// TODO(ADR-0018 amendment): зарезервированный слот storage валидатора, в
