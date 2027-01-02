@@ -93,6 +93,9 @@ pub enum SerializeError {
         /// Найденный тег.
         tag: u8,
     },
+    /// Число логов receipt не помещается в `u32`-префикс (BF-21).
+    #[error("receipt log count overflow")]
+    LogCountOverflow,
 }
 
 /// Минимальная транзакция Stage 0 (поля по ARCHITECT §3.1, инвариант #2).
@@ -579,24 +582,30 @@ pub struct WitnessWire {
     pub code_preimages: Vec<CodePreimageWire>,
 }
 
-/// Кодирует receipt в канонические байты.
-pub fn encode_receipt(receipt: &Receipt) -> Vec<u8> {
+/// Преобразует число логов receipt в `u32`-префикс без молчаливого усечения (BF-21).
+fn receipt_log_count(len: usize) -> Result<u32, SerializeError> {
+    u32::try_from(len).map_err(|_| SerializeError::LogCountOverflow)
+}
+
+/// Кодирует receipt в канонические байты; переполнение счётчика логов —
+/// типизированная ошибка, а не усечение до `u32::MAX` (BF-21).
+pub fn encode_receipt(receipt: &Receipt) -> Result<Vec<u8>, SerializeError> {
     let mut writer = Writer::default();
     writer.u16(FORMAT_VERSION);
     writer.u8(receipt.status);
     writer.u64(receipt.gas_used);
-    writer.u32(u32::try_from(receipt.logs.len()).unwrap_or(u32::MAX));
+    writer.u32(receipt_log_count(receipt.logs.len())?);
     for log in &receipt.logs {
         writer.bytes(log);
     }
-    writer.out
+    Ok(writer.out)
 }
 
 /// `receipt_hash = blake3(канонические байты receipt)` (инвариант #13).
 /// Используется как доказательство иммутабельности: receipt создаётся один раз
 /// и никогда не мутирует.
-pub fn receipt_hash(receipt: &Receipt) -> [u8; 32] {
-    txid(&encode_receipt(receipt))
+pub fn receipt_hash(receipt: &Receipt) -> Result<[u8; 32], SerializeError> {
+    Ok(txid(&encode_receipt(receipt)?))
 }
 
 /// Декодирует receipt; неполный вход и лимиты → типизированная ошибка.
@@ -716,4 +725,49 @@ pub fn decode_witness(bytes: &[u8]) -> Result<WitnessWire, SerializeError> {
         },
         code_preimages,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn receipt_log_count_is_fail_typed_on_u32_overflow() {
+        assert_eq!(receipt_log_count(0), Ok(0));
+        assert_eq!(
+            receipt_log_count(MAX_RECEIPT_LOGS),
+            Ok(MAX_RECEIPT_LOGS as u32)
+        );
+        assert_eq!(
+            receipt_log_count(usize::try_from(u32::MAX).unwrap_or(usize::MAX)),
+            Ok(u32::MAX)
+        );
+        #[cfg(target_pointer_width = "64")]
+        {
+            assert_eq!(
+                receipt_log_count(u32::MAX as usize + 1),
+                Err(SerializeError::LogCountOverflow)
+            );
+            assert_eq!(
+                receipt_log_count(usize::MAX),
+                Err(SerializeError::LogCountOverflow)
+            );
+        }
+        assert_eq!(
+            SerializeError::LogCountOverflow.to_string(),
+            "receipt log count overflow"
+        );
+    }
+
+    #[test]
+    fn receipt_roundtrip_at_max_logs_boundary() {
+        let receipt = Receipt {
+            status: RECEIPT_STATUS_SUCCESS,
+            gas_used: 42,
+            logs: (0..MAX_RECEIPT_LOGS).map(|i| vec![i as u8]).collect(),
+        };
+        let bytes = encode_receipt(&receipt).expect("encode receipt");
+        assert_eq!(decode_receipt(&bytes), Ok(receipt.clone()));
+        assert_eq!(receipt_hash(&receipt), Ok(txid(&bytes)));
+    }
 }

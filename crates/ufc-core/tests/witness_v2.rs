@@ -805,7 +805,7 @@ fn witness_v2_golden_vectors_are_byte_stable() {
         let bytes = hex::decode(&vector.hex).expect("golden receipt hex valid");
         let receipt = decode_receipt(&bytes).expect("golden receipt decodes");
         assert_eq!(
-            encode_receipt(&receipt),
+            encode_receipt(&receipt).expect("encode receipt"),
             bytes,
             "receipt decode→encode: {}",
             vector.name

@@ -257,25 +257,28 @@ fn golden_receipts_are_byte_stable_and_immutable() {
         let bytes = hex::decode(&vector.hex).expect("golden receipt hex");
         let receipt = decode_receipt(&bytes).expect("golden receipt decodes");
         assert_eq!(
-            encode_receipt(&receipt),
+            encode_receipt(&receipt).expect("encode receipt"),
             bytes,
             "roundtrip: {}",
             vector.name
         );
         assert_eq!(
-            hex::encode(receipt_hash(&receipt)),
+            hex::encode(receipt_hash(&receipt).expect("receipt hash")),
             vector.hash_hex,
             "hash: {}",
             vector.name
         );
         let clone = receipt.clone();
-        assert_eq!(receipt_hash(&receipt), receipt_hash(&clone));
+        assert_eq!(
+            receipt_hash(&receipt).expect("receipt hash"),
+            receipt_hash(&clone).expect("receipt hash")
+        );
     }
 
     let mut mutated = decode_receipt(&hex::decode(&fixture.receipts[0].hex).unwrap()).unwrap();
     mutated.gas_used += 1;
     assert_ne!(
-        hex::encode(receipt_hash(&mutated)),
+        hex::encode(receipt_hash(&mutated).expect("receipt hash")),
         fixture.receipts[0].hash_hex
     );
 }

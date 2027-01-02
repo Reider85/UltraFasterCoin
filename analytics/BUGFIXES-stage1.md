@@ -345,10 +345,17 @@ ufc-core 0 I/O, зависимости §9.1 не нарушены, honesty-за
   ожидания и проверен `Display` обеих ошибок. Golden-векторы и consensus-байты
   не меняются.
 
-### BF-21 — `encode_receipt` молча усекает счётчик логов
+### BF-21 — `encode_receipt` молча усекает счётчик логов ✅ FIXED
 - `crates/ufc-core/src/serialize.rs:588` — `u32::try_from(len).unwrap_or(u32::MAX)`.
   Decode-сторона ограничена `MAX_RECEIPT_LOGS`, так что недостижимо, но кодер
-  должен быть fail-typed. Фикс: вернуть `SerializeError::LogCountOverflow`.
+  должен быть fail-typed.
+- **Фикс:** добавлен `SerializeError::LogCountOverflow`; хелпер
+  `receipt_log_count` возвращает типизированную ошибку при переполнении
+  `u32`-префикса, `encode_receipt`/`receipt_hash` стали возвращать
+  `Result<_, SerializeError>` и пробрасывают её. Обновлены вызывающие тесты в
+  `ufc-core/tests/{tx_types,witness_v2}.rs` и `ufc-node/tests/tx_execution.rs`;
+  добавлены юнит-тесты на границу `u32::MAX`, `Display` ошибки и roundtrip на
+  границе `MAX_RECEIPT_LOGS`. Golden-векторы и consensus-байты не меняются.
 
 ### BF-22 — EPOCHS_PER_YEAR / MIN_RELAY_FEE не из genesis
 - `crates/ufc-core/src/economics.rs:22,28` — захардкожены с `TODO(ADR-0019

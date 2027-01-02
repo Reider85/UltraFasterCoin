@@ -575,10 +575,13 @@ fn receipt_is_immutable_and_roundtrips_canonically() {
         0,
     );
     let receipt = executor.apply_transaction(&tx).expect("transfer");
-    let bytes = encode_receipt(&receipt);
+    let bytes = encode_receipt(&receipt).expect("encode receipt");
     let decoded = decode_receipt(&bytes).expect("decode receipt");
     assert_eq!(&decoded, &receipt);
-    assert_eq!(receipt_hash(&decoded), receipt_hash(&receipt));
+    assert_eq!(
+        receipt_hash(&decoded).expect("receipt hash"),
+        receipt_hash(&receipt).expect("receipt hash")
+    );
 }
 
 #[test]
